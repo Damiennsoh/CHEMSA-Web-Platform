@@ -1,7 +1,26 @@
 -- CHEMSA database schema (Phase 1 + Phase 2)
 -- Run this in the Supabase SQL Editor (Dashboard > SQL Editor).
--- If you already ran an earlier version, run only the new sections
--- or drop and recreate (safe while the app has no production data).
+-- WARNING: the DROP statements below wipe existing app tables.
+-- Safe while CHEMUSA has no production data.
+
+drop table if exists public.attendance cascade;
+drop table if exists public.event_registrations cascade;
+drop table if exists public.events cascade;
+drop table if exists public.documents cascade;
+drop table if exists public.executives cascade;
+drop table if exists public.announcements cascade;
+drop table if exists public.transactions cascade;
+drop table if exists public.members cascade;
+
+drop type if exists document_visibility cascade;
+drop type if exists transaction_type cascade;
+drop type if exists member_role cascade;
+drop type if exists academic_level cascade;
+drop type if exists membership_status cascade;
+
+drop trigger if exists on_auth_user_created on auth.users;
+drop function if exists public.handle_new_user();
+drop function if exists public.is_officer();
 
 create type membership_status as enum ('active', 'inactive', 'pending');
 create type academic_level as enum ('Freshman', 'Sophomore', 'Junior', 'Senior');
