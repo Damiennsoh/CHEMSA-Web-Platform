@@ -4,8 +4,8 @@ export type MemberRole = 'member' | 'officer' | 'admin';
 export type DocumentVisibility = 'public' | 'members' | 'executives';
 
 export interface Member {
-  id: string; full_name: string; student_id: string; academic_level: AcademicLevel;
-  year_of_admission: number; graduation_year: number | null; status: MembershipStatus;
+  id: string; full_name: string; student_id: string; academic_level: AcademicLevel | null;
+  year_of_admission: number | null; graduation_year: number | null; status: MembershipStatus;
   role: MemberRole; committee_role: string | null; email: string; phone: string | null;
   avatar_url: string | null; created_at: string;
 }
