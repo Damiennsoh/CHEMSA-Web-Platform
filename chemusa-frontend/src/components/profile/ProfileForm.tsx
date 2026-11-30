@@ -10,9 +10,13 @@ const AVATAR_BUCKET = 'avatars';
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+const ACADEMIC_LEVELS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
+
 export default function ProfileForm({ member }: { member: Member }) {
   const [fullName, setFullName] = useState(member.full_name);
   const [phone, setPhone] = useState(member.phone ?? '');
+  const [academicLevel, setAcademicLevel] = useState<string>(member.academic_level ?? '');
+  const [yearOfAdmission, setYearOfAdmission] = useState(member.year_of_admission?.toString() ?? '');
   const [avatarUrl, setAvatarUrl] = useState(member.avatar_url);
   const [loading, setLoading] = useState(false);
   const [avatarLoading, setAvatarLoading] = useState(false);
@@ -27,7 +31,12 @@ export default function ProfileForm({ member }: { member: Member }) {
     setMessage('');
     const { error } = await supabase
       .from('members')
-      .update({ full_name: fullName, phone })
+      .update({
+        full_name: fullName,
+        phone,
+        academic_level: academicLevel || null,
+        year_of_admission: yearOfAdmission ? parseInt(yearOfAdmission, 10) : null,
+      })
       .eq('id', member.id);
     setMessage(error ? `Error: ${error.message}` : 'Profile updated.');
     setLoading(false);
@@ -72,8 +81,6 @@ export default function ProfileForm({ member }: { member: Member }) {
   const fields: [string, string][] = [
     ['Student ID', member.student_id || 'N/A'],
     ['Email', member.email],
-    ['Academic level', member.academic_level || 'N/A'],
-    ['Year of admission', member.year_of_admission?.toString() || 'N/A'],
     ['Membership status', member.status],
     ['Committee role', member.committee_role || 'Member'],
     ['Access role', member.role],
@@ -123,7 +130,21 @@ export default function ProfileForm({ member }: { member: Member }) {
 
         <label className="block text-sm font-medium text-gray-700 mb-1">Phone (contact)</label>
         <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full p-2 border rounded mb-4" placeholder="+231 ..." />
-        <p className="text-xs text-gray-400 mb-4">Official fields (level, status, roles) can only be changed by officers.</p>
+
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Academic level</label>
+            <select value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)} className="w-full p-2 border rounded">
+              <option value="">Select</option>
+              {ACADEMIC_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Year admitted</label>
+            <input type="number" min="2000" max="2100" value={yearOfAdmission} onChange={(e) => setYearOfAdmission(e.target.value)} className="w-full p-2 border rounded" />
+          </div>
+        </div>
+        <p className="text-xs text-gray-400 mb-4">Student ID, status, and roles can only be changed by officers.</p>
 
         {message && <p className={`mb-4 text-sm ${message.includes('Error') || message.includes('failed') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
         <button type="submit" disabled={loading} className="bg-primary text-white px-6 py-2 rounded hover:bg-secondary disabled:opacity-50">

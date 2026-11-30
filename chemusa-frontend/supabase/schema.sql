@@ -131,10 +131,13 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.members (id, full_name, email)
+  insert into public.members (id, full_name, student_id, academic_level, year_of_admission, email)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    nullif(new.raw_user_meta_data ->> 'student_id', ''),
+    nullif(new.raw_user_meta_data ->> 'academic_level', '')::academic_level,
+    nullif(new.raw_user_meta_data ->> 'year_of_admission', '')::integer,
     new.email
   )
   on conflict (id) do nothing;
@@ -145,6 +148,31 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Members may edit their own contact/academic fields, but official
+-- fields (status, role, committee role, student ID) are officer-only.
+create or replace function public.protect_member_fields()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if public.is_officer() then
+    return new;
+  end if;
+  if new.status is distinct from old.status
+     or new.role is distinct from old.role
+     or new.committee_role is distinct from old.committee_role
+     or new.student_id is distinct from old.student_id then
+    raise exception 'Only officers can modify official member fields';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger protect_member_fields
+  before update on public.members
+  for each row execute function public.protect_member_fields();
 
 -- Helper: is the current user an active officer/admin?
 create or replace function public.is_officer()
