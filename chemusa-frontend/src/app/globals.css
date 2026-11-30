@@ -1,4 +1,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-body { @apply bg-gray-50 text-gray-900; }
+
+:root {
+  color-scheme: light;
+  --chemusa-green: #075c4d;
+  --chemusa-ink: #14211d;
+  --chemusa-muted: #68736e;
+  --chemusa-canvas: #f5f7f4;
+}
+
+html { background: var(--chemusa-canvas); }
+body { @apply bg-gray-50 text-gray-900; color: var(--chemusa-ink); }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible { outline: 3px solid #f3b544; outline-offset: 3px; }
