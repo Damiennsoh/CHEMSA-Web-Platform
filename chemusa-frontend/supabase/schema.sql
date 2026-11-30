@@ -123,21 +123,6 @@ insert into storage.buckets (id, name, public)
 values ('chemusa-documents', 'chemusa-documents', false)
 on conflict (id) do nothing;
 
-create policy "officers upload documents"
-  on storage.objects for insert
-  to authenticated
-  with check (bucket_id = 'chemusa-documents' and public.is_officer());
-
-create policy "authenticated read documents"
-  on storage.objects for select
-  to authenticated
-  using (bucket_id = 'chemusa-documents');
-
-create policy "officers delete documents"
-  on storage.objects for delete
-  to authenticated
-  using (bucket_id = 'chemusa-documents' and public.is_officer());
-
 -- Auto-create a member row (pending approval) on sign-up
 create or replace function public.handle_new_user()
 returns trigger
@@ -302,3 +287,19 @@ create policy "officers manage documents"
   to authenticated
   using (public.is_officer())
   with check (public.is_officer());
+
+-- Storage policies (must come after is_officer() is defined)
+create policy "officers upload documents"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'chemusa-documents' and public.is_officer());
+
+create policy "authenticated read documents"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'chemusa-documents');
+
+create policy "officers delete documents"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'chemusa-documents' and public.is_officer());
