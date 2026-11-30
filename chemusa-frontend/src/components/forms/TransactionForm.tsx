@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
-const INCOME_CATEGORIES = ['Membership Dues', 'Fundraising', 'Donations', 'Event Fees', 'Project Income', 'Other Income'];
-const EXPENSE_CATEGORIES = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
+const FALLBACK_INCOME = ['Membership Dues', 'Fundraising', 'Donations', 'Event Fees', 'Project Income', 'Other Income'];
+const FALLBACK_EXPENSE = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
 
 export default function TransactionForm() {
   const [type, setType] = useState<'income' | 'expenditure'>('income');
@@ -15,9 +15,19 @@ export default function TransactionForm() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [incomeCategories, setIncomeCategories] = useState<string[]>(FALLBACK_INCOME);
+  const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
 
   const supabase = createClient();
   const router = useRouter();
+
+  useEffect(() => {
+    supabase.from('finance_categories').select('type, name').eq('active', true).then(({ data }) => {
+      if (!data || data.length === 0) return;
+      setIncomeCategories(data.filter((c) => c.type === 'income').map((c) => c.name));
+      setExpenseCategories(data.filter((c) => c.type === 'expenditure').map((c) => c.name));
+    });
+  }, [supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +84,7 @@ export default function TransactionForm() {
             required
           >
             <option value="">Select Category</option>
-            {(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
+            {(type === 'income' ? incomeCategories : expenseCategories).map((cat) => (
               <option key={cat} value={cat}>{cat}</option>
             ))}
           </select>

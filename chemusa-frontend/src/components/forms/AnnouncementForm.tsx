@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 const CATEGORIES = [
-  'General', 'Meetings', 'Elections', 'Events & Activities',
+  'General', 'Meetings', 'Events & Activities',
   'Scholarships & Funding', 'Internships & Employment',
   'Competitions', 'Workshops & Seminars', 'Academic Opportunities'
 ];

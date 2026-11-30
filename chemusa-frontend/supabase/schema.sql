@@ -41,6 +41,7 @@ create table public.members (
   email text not null,
   phone text,
   avatar_url text,
+  last_announcement_read_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -110,6 +111,23 @@ create table public.attendance (
 
 -- file_path is the object path inside the private `chemusa-documents`
 -- Storage bucket; access is via short-lived signed URLs.
+-- Finance categories are admin-editable to match CHEMUSA's books
+create table public.finance_categories (
+  id uuid primary key default gen_random_uuid(),
+  type transaction_type not null,
+  name text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (type, name)
+);
+
+insert into public.finance_categories (type, name) values
+  ('income', 'Membership Dues'), ('income', 'Fundraising'), ('income', 'Donations'),
+  ('income', 'Event Fees'), ('income', 'Project Income'), ('income', 'Other Income'),
+  ('expenditure', 'Events'), ('expenditure', 'Transportation'), ('expenditure', 'Printing'),
+  ('expenditure', 'Equipment/Materials'), ('expenditure', 'Projects'),
+  ('expenditure', 'Administrative'), ('expenditure', 'Other');
+
 create table public.documents (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -158,14 +176,25 @@ security definer set search_path = public
 as $$
 begin
   -- auth.uid() is null for service-role/SQL-editor contexts: allow those
-  if auth.uid() is null or public.is_officer() then
+  if auth.uid() is null then
     return new;
   end if;
-  if new.status is distinct from old.status
-     or new.role is distinct from old.role
-     or new.committee_role is distinct from old.committee_role
-     or new.student_id is distinct from old.student_id then
-    raise exception 'Only officers can modify official member fields';
+
+  -- Approvals (pending -> active) and role changes are admin-only
+  if (old.status = 'pending' and new.status = 'active')
+     or new.role is distinct from old.role then
+    if not public.is_admin() then
+      raise exception 'Only admins can approve members or change roles';
+    end if;
+    return new;
+  end if;
+
+  if not public.is_officer() then
+    if new.status is distinct from old.status
+       or new.committee_role is distinct from old.committee_role
+       or new.student_id is distinct from old.student_id then
+      raise exception 'Only officers can modify official member fields';
+    end if;
   end if;
   return new;
 end;
@@ -189,6 +218,34 @@ as $$
       and m.role in ('officer', 'admin')
   );
 $$;
+
+alter table public.finance_categories enable row level security;
+
+-- Helper: is the current user an active admin?
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from public.members m
+    where m.id = auth.uid()
+      and m.status = 'active'
+      and m.role = 'admin'
+  );
+$$;
+
+create policy "members read finance categories"
+  on public.finance_categories for select
+  to authenticated
+  using (true);
+
+create policy "admins manage finance categories"
+  on public.finance_categories for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- Row Level Security
 alter table public.members enable row level security;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bell, BookOpen, CalendarDays, FlaskConical, Home, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import LogoutButton from "@/components/auth/LogoutButton";
+import NotificationBell from "@/components/layout/NotificationBell";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: Home },
@@ -18,13 +19,17 @@ export default async function MemberDashboardLayout({ children }: { children: Re
   const { data: { user } } = await supabase.auth.getUser();
 
   let isOfficer = false;
+  let memberId: string | null = null;
+  let lastAnnouncementReadAt: string | null = null;
   if (user) {
     const { data: member } = await supabase
       .from("members")
-      .select("role, status")
+      .select("id, role, status, last_announcement_read_at")
       .eq("id", user.id)
       .single();
     isOfficer = member?.status === "active" && (member?.role === "officer" || member?.role === "admin");
+    memberId = member?.id ?? null;
+    lastAnnouncementReadAt = member?.last_announcement_read_at ?? null;
   }
 
   const nav = isOfficer ? [...navigation, adminNavigation] : navigation;
@@ -49,6 +54,7 @@ export default async function MemberDashboardLayout({ children }: { children: Re
           <Link href="/dashboard" className="flex items-center gap-2.5 md:hidden"><span className="grid size-9 place-items-center rounded-xl bg-[#075c4d] text-white"><FlaskConical aria-hidden="true" size={18} /></span><span className="text-sm font-bold tracking-[0.12em] text-[#075c4d]">CHEMUSA</span></Link>
           <p className="hidden text-sm font-semibold text-[#14211d] md:block">Member workspace</p>
           <div className="flex items-center gap-2">
+            {memberId && <NotificationBell memberId={memberId} lastReadAt={lastAnnouncementReadAt} />}
             <LogoutButton className="!px-3 !py-1.5 text-xs" />
             <Link href="/dashboard/profile" aria-label="Member profile" className="grid size-9 place-items-center rounded-full bg-[#edf5e8] text-[#075c4d]"><UserRound aria-hidden="true" size={18} /></Link>
           </div>

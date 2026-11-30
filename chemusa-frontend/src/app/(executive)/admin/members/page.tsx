@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Member, MembershipStatus, MemberRole, AcademicLevel } from '@/types/database';
 
@@ -15,17 +15,31 @@ interface EditState {
   status: MembershipStatus;
 }
 
+interface ImportResult { email: string; status: string; temp_password?: string; error?: string }
+
 export default function MembersAdminPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importResults, setImportResults] = useState<ImportResult[] | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
 
   useEffect(() => {
     fetchMembers();
+    fetchOwnRole();
   }, []);
+
+  const fetchOwnRole = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data } = await supabase.from('members').select('role, status').eq('id', user.id).single();
+    setIsAdmin(data?.status === 'active' && data?.role === 'admin');
+  };
 
   const fetchMembers = async () => {
     const { data, error } = await supabase.from('members').select('*').order('created_at', { ascending: false });
@@ -49,7 +63,7 @@ export default function MembersAdminPage() {
     if (!error) {
       setMembers(members.map(m => m.id === id ? { ...m, status: newStatus } : m));
     } else {
-      alert('Failed to update status');
+      alert(`Failed to update status: ${error.message}`);
     }
   };
 
@@ -58,7 +72,7 @@ export default function MembersAdminPage() {
     if (!error) {
       setMembers(members.map(m => m.id === id ? { ...m, role: newRole } : m));
     } else {
-      alert('Failed to update role');
+      alert(`Failed to update role: ${error.message}`);
     }
   };
 
@@ -89,13 +103,74 @@ export default function MembersAdminPage() {
     setEdit(null);
   };
 
+  const importCsv = async (file?: File) => {
+    if (!file) return;
+    setImporting(true);
+    setImportResults(null);
+    const csv = await file.text();
+    const res = await fetch('/api/admin/import-members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csv }),
+    });
+    const data = await res.json();
+    setImportResults(data.results ?? [{ email: '-', status: 'error', error: data.error || 'Import failed' }]);
+    setImporting(false);
+    fetchMembers();
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const downloadTemplate = () => {
+    const csv = 'full_name,email,student_id,academic_level,year_of_admission,phone,committee_role,status,role\nJane Doe,jane@example.com,CHEM2022-001,Junior,2022,+23177000000,Treasurer,active,member';
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'member-import-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) return <div>Loading members...</div>;
 
   const inputCls = 'w-full text-sm border rounded p-1.5';
 
   return (
     <div className="bg-white p-6 rounded-lg shadow-md">
-      <h2 className="text-xl font-bold mb-4 text-gray-800">Member Management</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 className="text-xl font-bold text-gray-800">Member Management</h2>
+        <div className="flex gap-2">
+          <button onClick={downloadTemplate} className="border border-gray-300 px-3 py-1.5 rounded text-sm hover:bg-gray-50">
+            CSV Template
+          </button>
+          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importCsv(e.target.files?.[0])} />
+          {isAdmin && (
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={importing}
+              className="bg-primary text-white px-3 py-1.5 rounded text-sm hover:bg-secondary disabled:opacity-50"
+            >
+              {importing ? 'Importing...' : 'Import CSV'}
+            </button>
+          )}
+          <a href="/api/admin/export-members" className="border border-gray-300 px-3 py-1.5 rounded text-sm hover:bg-gray-50">
+            Export Backup
+          </a>
+        </div>
+      </div>
+
+      {importResults && (
+        <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm max-h-48 overflow-y-auto">
+          <p className="font-semibold mb-2">Import results ({importResults.filter((r) => r.status === 'created' || r.status === 'partial').length} created):</p>
+          {importResults.map((r, i) => (
+            <p key={i} className={r.status === 'created' || r.status === 'partial' ? 'text-green-700' : 'text-red-600'}>
+              {r.email}: {r.status}{r.temp_password ? ` — temp password: ${r.temp_password}` : ''}{r.error ? ` (${r.error})` : ''}
+            </p>
+          ))}
+          <p className="text-xs text-gray-500 mt-2">Save temp passwords now — they are shown only once. Members can also use password reset.</p>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -105,7 +180,7 @@ export default function MembersAdminPage() {
               <th className="p-3">Email</th>
               <th className="p-3">Level</th>
               <th className="p-3">Status</th>
-              <th className="p-3">Role</th>
+              {isAdmin && <th className="p-3">Role</th>}
               <th className="p-3">Actions</th>
             </tr>
           </thead>
@@ -126,20 +201,22 @@ export default function MembersAdminPage() {
                       {member.status}
                     </span>
                   </td>
-                  <td className="p-3">
-                    <select
-                      value={member.role}
-                      onChange={(e) => updateRole(member.id, e.target.value as MemberRole)}
-                      className="text-xs border rounded p-1"
-                    >
-                      <option value="member">Member</option>
-                      <option value="officer">Officer</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  </td>
+                  {isAdmin && (
+                    <td className="p-3">
+                      <select
+                        value={member.role}
+                        onChange={(e) => updateRole(member.id, e.target.value as MemberRole)}
+                        className="text-xs border rounded p-1"
+                      >
+                        <option value="member">Member</option>
+                        <option value="officer">Officer</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    </td>
+                  )}
                   <td className="p-3">
                     <div className="flex gap-2">
-                      {member.status === 'pending' && (
+                      {isAdmin && member.status === 'pending' && (
                         <button
                           onClick={() => updateStatus(member.id, 'active')}
                           className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700"
@@ -147,7 +224,7 @@ export default function MembersAdminPage() {
                           Approve
                         </button>
                       )}
-                      {member.status === 'active' && (
+                      {isAdmin && member.status === 'active' && (
                         <button
                           onClick={() => updateStatus(member.id, 'inactive')}
                           className="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700"
@@ -166,7 +243,7 @@ export default function MembersAdminPage() {
                 </tr>
                 {editingId === member.id && edit && (
                   <tr className="border-b bg-blue-50">
-                    <td colSpan={7} className="p-4">
+                    <td colSpan={isAdmin ? 7 : 6} className="p-4">
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
                         <label className="text-xs font-medium text-gray-600">Student ID
                           <input className={inputCls} value={edit.student_id} onChange={(e) => setEdit({ ...edit, student_id: e.target.value })} />
@@ -183,11 +260,13 @@ export default function MembersAdminPage() {
                         <label className="text-xs font-medium text-gray-600">Committee role
                           <input className={inputCls} value={edit.committee_role} onChange={(e) => setEdit({ ...edit, committee_role: e.target.value })} placeholder="e.g. Treasurer" />
                         </label>
-                        <label className="text-xs font-medium text-gray-600">Status
-                          <select className={inputCls} value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as MembershipStatus })}>
-                            {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </label>
+                        {isAdmin && (
+                          <label className="text-xs font-medium text-gray-600">Status
+                            <select className={inputCls} value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as MembershipStatus })}>
+                              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                          </label>
+                        )}
                       </div>
                       <div className="mt-3 flex gap-2">
                         <button onClick={saveEdit} disabled={saving} className="bg-primary text-white px-4 py-1.5 rounded text-sm hover:bg-secondary disabled:opacity-50">
