@@ -157,7 +157,8 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  if public.is_officer() then
+  -- auth.uid() is null for service-role/SQL-editor contexts: allow those
+  if auth.uid() is null or public.is_officer() then
     return new;
   end if;
   if new.status is distinct from old.status
