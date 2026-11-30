@@ -1,4 +1,4 @@
-import { createServerClient } from '@supabase/ssr';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
@@ -16,12 +16,18 @@ export async function middleware(request: NextRequest) {
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
-      getAll() { return request.cookies.getAll(); },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          request.cookies.set(name, value);
-          supabaseResponse.cookies.set(name, value, options);
-        });
+      get(name: string): string | null | undefined {
+        return request.cookies.get(name)?.value;
+      },
+      set(name: string, value: string, options: CookieOptions) {
+        request.cookies.set(name, value);
+        supabaseResponse = NextResponse.next({ request });
+        supabaseResponse.cookies.set(name, value, options);
+      },
+      remove(name: string, options: CookieOptions) {
+        request.cookies.delete(name);
+        supabaseResponse = NextResponse.next({ request });
+        supabaseResponse.cookies.set(name, '', { ...options, maxAge: 0 });
       },
     },
   });
