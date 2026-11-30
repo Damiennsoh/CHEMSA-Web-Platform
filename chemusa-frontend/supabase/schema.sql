@@ -1,11 +1,13 @@
--- CHEMSA database schema
--- Run this in the Supabase SQL Editor (Dashboard > SQL Editor)
--- or via `supabase db push` once the project is linked.
+-- CHEMSA database schema (Phase 1 + Phase 2)
+-- Run this in the Supabase SQL Editor (Dashboard > SQL Editor).
+-- If you already ran an earlier version, run only the new sections
+-- or drop and recreate (safe while the app has no production data).
 
 create type membership_status as enum ('active', 'inactive', 'pending');
 create type academic_level as enum ('Freshman', 'Sophomore', 'Junior', 'Senior');
 create type member_role as enum ('member', 'officer', 'admin');
 create type transaction_type as enum ('income', 'expenditure');
+create type document_visibility as enum ('public', 'members', 'executives');
 
 create table public.members (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -13,9 +15,12 @@ create table public.members (
   student_id text unique,
   academic_level academic_level,
   year_of_admission integer,
+  graduation_year integer,
   status membership_status not null default 'pending',
   role member_role not null default 'member',
+  committee_role text,
   email text not null,
+  phone text,
   created_at timestamptz not null default now()
 );
 
@@ -40,6 +45,79 @@ create table public.announcements (
   created_by uuid references auth.users (id),
   created_at timestamptz not null default now()
 );
+
+-- Constitutional offices; terms give us the administration archive
+create table public.executives (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members (id) on delete cascade,
+  office text not null,               -- e.g. "President", per CHEMUSA constitution
+  term_start date not null default current_date,
+  term_end date,
+  is_current boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table public.events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  event_date date not null,
+  event_time time,
+  location text,
+  is_public boolean not null default true,
+  requires_registration boolean not null default false,
+  created_by uuid references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+create table public.event_registrations (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  member_id uuid not null references public.members (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (event_id, member_id)
+);
+
+create table public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  member_id uuid not null references public.members (id) on delete cascade,
+  attended boolean not null default false,
+  recorded_by uuid references auth.users (id),
+  created_at timestamptz not null default now(),
+  unique (event_id, member_id)
+);
+
+-- file_path is the object path inside the private `chemusa-documents`
+-- Storage bucket; access is via short-lived signed URLs.
+create table public.documents (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  file_path text not null,
+  visibility document_visibility not null default 'members',
+  uploaded_by uuid references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+-- Private storage bucket for documents (signed URLs, 60s expiry in app)
+insert into storage.buckets (id, name, public)
+values ('chemusa-documents', 'chemusa-documents', false)
+on conflict (id) do nothing;
+
+create policy "officers upload documents"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'chemusa-documents' and public.is_officer());
+
+create policy "authenticated read documents"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'chemusa-documents');
+
+create policy "officers delete documents"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'chemusa-documents' and public.is_officer());
 
 -- Auto-create a member row (pending approval) on sign-up
 create or replace function public.handle_new_user()
@@ -82,6 +160,11 @@ $$;
 alter table public.members enable row level security;
 alter table public.transactions enable row level security;
 alter table public.announcements enable row level security;
+alter table public.executives enable row level security;
+alter table public.events enable row level security;
+alter table public.event_registrations enable row level security;
+alter table public.attendance enable row level security;
+alter table public.documents enable row level security;
 
 -- Members
 create policy "members read directory"
@@ -127,4 +210,76 @@ create policy "read announcements"
 create policy "officers publish announcements"
   on public.announcements for insert
   to authenticated
+  with check (public.is_officer());
+
+-- Executives: public reads current officers; officers manage terms
+create policy "public reads current executives"
+  on public.executives for select
+  using (is_current = true);
+
+create policy "officers manage executives"
+  on public.executives for all
+  to authenticated
+  using (public.is_officer())
+  with check (public.is_officer());
+
+-- Events: everyone reads, members self-register, officers manage
+create policy "read events"
+  on public.events for select
+  using (is_public or auth.role() = 'authenticated');
+
+create policy "officers manage events"
+  on public.events for all
+  to authenticated
+  using (public.is_officer())
+  with check (public.is_officer());
+
+create policy "members read registrations"
+  on public.event_registrations for select
+  to authenticated
+  using (true);
+
+create policy "members self register"
+  on public.event_registrations for insert
+  to authenticated
+  with check (member_id = auth.uid());
+
+create policy "members self unregister"
+  on public.event_registrations for delete
+  to authenticated
+  using (member_id = auth.uid());
+
+create policy "officers manage registrations"
+  on public.event_registrations for all
+  to authenticated
+  using (public.is_officer())
+  with check (public.is_officer());
+
+create policy "read attendance"
+  on public.attendance for select
+  to authenticated
+  using (true);
+
+create policy "officers manage attendance"
+  on public.attendance for all
+  to authenticated
+  using (public.is_officer())
+  with check (public.is_officer());
+
+-- Documents: visibility-scoped reads, officers upload/manage
+create policy "read documents"
+  on public.documents for select
+  using (
+    visibility = 'public'
+    or (auth.role() = 'authenticated' and exists (
+      select 1 from public.members m
+      where m.id = auth.uid() and m.status = 'active'
+    ) and visibility in ('public', 'members'))
+    or (public.is_officer() and visibility = 'executives')
+  );
+
+create policy "officers manage documents"
+  on public.documents for all
+  to authenticated
+  using (public.is_officer())
   with check (public.is_officer());

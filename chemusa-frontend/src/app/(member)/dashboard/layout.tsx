@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, BookOpen, CalendarDays, FlaskConical, Home, UserRound, Wallet } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, FlaskConical, Home, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: Home },
@@ -9,7 +10,23 @@ const navigation = [
   { label: "Resources", href: "/dashboard/documents", icon: BookOpen },
 ];
 
-export default function MemberDashboardLayout({ children }: { children: React.ReactNode }) {
+const adminNavigation = { label: "Admin", href: "/admin", icon: ShieldCheck };
+
+export default async function MemberDashboardLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  let isOfficer = false;
+  if (user) {
+    const { data: member } = await supabase
+      .from("members")
+      .select("role, status")
+      .eq("id", user.id)
+      .single();
+    isOfficer = member?.status === "active" && (member?.role === "officer" || member?.role === "admin");
+  }
+
+  const nav = isOfficer ? [...navigation, adminNavigation] : navigation;
   return (
     <div className="min-h-dvh bg-[#f5f7f4] md:flex">
       <aside className="hidden w-64 shrink-0 flex-col bg-[#075c4d] px-5 py-7 text-white md:flex">
@@ -19,7 +36,7 @@ export default function MemberDashboardLayout({ children }: { children: React.Re
         </Link>
         <p className="px-3 pb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Workspace</p>
         <nav aria-label="Member navigation" className="flex flex-col gap-1">
-          {navigation.map(({ label, href, icon: Icon }, index) => <Link key={href} href={href} aria-current={index === 0 ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${index === 0 ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
+          {nav.map(({ label, href, icon: Icon }, index) => <Link key={href} href={href} aria-current={index === 0 ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${index === 0 ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
             <Icon aria-hidden="true" size={18} />{label}
           </Link>)}
         </nav>
@@ -36,8 +53,8 @@ export default function MemberDashboardLayout({ children }: { children: React.Re
       </div>
 
       <nav aria-label="Mobile member navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e4e9e4] bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {navigation.map(({ label, href, icon: Icon }, index) => <Link key={href} href={href} aria-current={index === 0 ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold ${index === 0 ? "text-[#075c4d]" : "text-[#758079]"}`}>
+        <div className="mx-auto grid max-w-lg gap-1" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+          {nav.map(({ label, href, icon: Icon }, index) => <Link key={href} href={href} aria-current={index === 0 ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold ${index === 0 ? "text-[#075c4d]" : "text-[#758079]"}`}>
             <Icon aria-hidden="true" size={19} /><span>{label}</span>
           </Link>)}
         </div>

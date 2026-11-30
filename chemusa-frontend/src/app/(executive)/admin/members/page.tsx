@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Member, MembershipStatus } from '@/types/database';
+import { Member, MembershipStatus, MemberRole } from '@/types/database';
 
 export default function MembersAdminPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -28,6 +28,15 @@ export default function MembersAdminPage() {
     }
   };
 
+  const updateRole = async (id: string, newRole: MemberRole) => {
+    const { error } = await supabase.from('members').update({ role: newRole }).eq('id', id);
+    if (!error) {
+      setMembers(members.map(m => m.id === id ? { ...m, role: newRole } : m));
+    } else {
+      alert('Failed to update role');
+    }
+  };
+
   if (loading) return <div>Loading members...</div>;
 
   return (
@@ -42,6 +51,7 @@ export default function MembersAdminPage() {
               <th className="p-3">Email</th>
               <th className="p-3">Level</th>
               <th className="p-3">Status</th>
+              <th className="p-3">Role</th>
               <th className="p-3">Actions</th>
             </tr>
           </thead>
@@ -60,6 +70,17 @@ export default function MembersAdminPage() {
                   }`}>
                     {member.status}
                   </span>
+                </td>
+                <td className="p-3">
+                  <select
+                    value={member.role}
+                    onChange={(e) => updateRole(member.id, e.target.value as MemberRole)}
+                    className="text-xs border rounded p-1"
+                  >
+                    <option value="member">Member</option>
+                    <option value="officer">Officer</option>
+                    <option value="admin">Admin</option>
+                  </select>
                 </td>
                 <td className="p-3 flex gap-2">
                   {member.status === 'pending' && (

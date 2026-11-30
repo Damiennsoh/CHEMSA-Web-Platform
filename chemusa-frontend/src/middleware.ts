@@ -36,8 +36,19 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/dashboard') && !user) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
-  if (pathname.startsWith('/admin') && !user) {
-    return NextResponse.redirect(new URL('/login', request.url));
+  if (pathname.startsWith('/admin')) {
+    if (!user) {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
+    const { data: member } = await supabase
+      .from('members')
+      .select('role, status')
+      .eq('id', user.id)
+      .single();
+    const isOfficer = member?.status === 'active' && (member?.role === 'officer' || member?.role === 'admin');
+    if (!isOfficer) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
   }
   if (user && (pathname === '/login' || pathname === '/register')) {
     return NextResponse.redirect(new URL('/dashboard', request.url));

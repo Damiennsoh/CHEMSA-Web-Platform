@@ -1,13 +1,31 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CalendarDays, CircleDollarSign, FlaskConical } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
 
-const overview = [
-  { label: "Current balance", value: "$0.00", caption: "Read-only account summary", icon: CircleDollarSign },
-  { label: "Upcoming events", value: "0", caption: "Nothing scheduled yet", icon: CalendarDays },
-  { label: "New announcements", value: "0", caption: "You’re all caught up", icon: Bell },
-];
+function formatCents(cents: number) {
+  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+}
 
-export default function MemberDashboard() {
+export default async function MemberDashboard() {
+  const supabase = await createClient();
+  const today = new Date().toISOString().split('T')[0];
+
+  const [{ data: transactions }, { count: upcomingEvents }, { count: announcements }] = await Promise.all([
+    supabase.from('transactions').select('type, amount'),
+    supabase.from('events').select('id', { count: 'exact', head: true }).gte('event_date', today),
+    supabase.from('announcements').select('id', { count: 'exact', head: true }),
+  ]);
+
+  const rows = transactions ?? [];
+  const income = rows.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+  const expenditure = rows.filter((t) => t.type === 'expenditure').reduce((s, t) => s + Number(t.amount), 0);
+
+  const overview = [
+    { label: "Current balance", value: formatCents(income - expenditure), caption: "Read-only account summary", icon: CircleDollarSign },
+    { label: "Upcoming events", value: String(upcomingEvents ?? 0), caption: upcomingEvents ? "View what's scheduled" : "Nothing scheduled yet", icon: CalendarDays },
+    { label: "Announcements", value: String(announcements ?? 0), caption: "Latest association updates", icon: Bell },
+  ];
+
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
