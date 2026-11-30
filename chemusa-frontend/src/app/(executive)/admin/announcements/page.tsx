@@ -1,18 +1,37 @@
-import { Bell } from "lucide-react";
+import AnnouncementForm from '@/components/forms/AnnouncementForm';
+import { createClient } from '@/lib/supabase/server';
 
-export default function AdminAnnouncementsPage() {
+export default async function AdminAnnouncementsPage() {
+  const supabase = await createClient();
+  const { data: announcements } = await supabase
+    .from('announcements')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(20);
+
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Communications</p>
-      <h1 className="text-2xl font-semibold tracking-tight">Announcements</h1>
-      <p className="max-w-xl text-sm leading-6 text-gray-500">
-        Keep members informed with news, events, and important association updates.
-      </p>
-      <div className="mt-5 flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center">
-        <span className="mb-3 grid size-11 place-items-center rounded-xl bg-gray-100 text-primary"><Bell aria-hidden="true" size={20} /></span>
-        <h2 className="text-base font-semibold">No announcements yet</h2>
-        <p className="mt-1 max-w-sm text-sm text-gray-500">Published announcements will appear here for the CHEMUSA community.</p>
+    <div>
+      <h1 className="text-3xl font-bold mb-6">Communication Hub</h1>
+      <AnnouncementForm />
+
+      <h2 className="text-xl font-bold mt-10 mb-4">Published Announcements</h2>
+      <div className="bg-white rounded-lg shadow-md divide-y">
+        {(announcements ?? []).map((a) => (
+          <div key={a.id} className="p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">{a.title}</h3>
+              <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">{a.category}</span>
+            </div>
+            <p className="text-sm text-gray-600 mt-1 whitespace-pre-wrap">{a.content}</p>
+            <p className="text-xs text-gray-400 mt-2">
+              {new Date(a.created_at).toLocaleDateString()}{a.is_public ? ' · Public' : ' · Members only'}
+            </p>
+          </div>
+        ))}
+        {(announcements ?? []).length === 0 && (
+          <p className="p-6 text-center text-gray-500">No announcements published yet.</p>
+        )}
       </div>
-    </section>
+    </div>
   );
 }

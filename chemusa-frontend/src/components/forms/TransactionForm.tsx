@@ -1,0 +1,133 @@
+'use client';
+
+import { useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+
+const INCOME_CATEGORIES = ['Membership Dues', 'Fundraising', 'Donations', 'Event Fees', 'Project Income', 'Other Income'];
+const EXPENSE_CATEGORIES = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
+
+export default function TransactionForm() {
+  const [type, setType] = useState<'income' | 'expenditure'>('income');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const supabase = createClient();
+  const router = useRouter();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    const amountInCents = Math.round(parseFloat(amount) * 100);
+    const { data: { user } } = await supabase.auth.getUser();
+
+    const { error } = await supabase.from('transactions').insert([
+      {
+        type,
+        category,
+        amount: amountInCents,
+        description,
+        transaction_date: date,
+        recorded_by: user?.id,
+      },
+    ]);
+
+    if (error) {
+      setMessage(`Error: ${error.message}`);
+    } else {
+      setMessage('Transaction recorded successfully!');
+      setAmount('');
+      setDescription('');
+      router.refresh();
+    }
+    setLoading(false);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow-md max-w-2xl">
+      <h2 className="text-xl font-bold mb-4 text-gray-800">Record New Transaction</h2>
+
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+          <select
+            value={type}
+            onChange={(e) => { setType(e.target.value as 'income' | 'expenditure'); setCategory(''); }}
+            className="w-full p-2 border rounded"
+          >
+            <option value="income">Income</option>
+            <option value="expenditure">Expenditure</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full p-2 border rounded"
+            required
+          >
+            <option value="">Select Category</option>
+            {(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Amount ($)</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-full p-2 border rounded"
+            placeholder="0.00"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full p-2 border rounded"
+            required
+          />
+        </div>
+      </div>
+
+      <div className="mb-4">
+        <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="w-full p-2 border rounded"
+          rows={3}
+          placeholder="e.g., Payment for printing workshop flyers"
+          required
+        />
+      </div>
+
+      {message && <p className={`mb-4 text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full bg-primary text-white p-2 rounded hover:bg-secondary disabled:bg-gray-400"
+      >
+        {loading ? 'Recording...' : 'Record Transaction'}
+      </button>
+    </form>
+  );
+}
