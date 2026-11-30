@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "CHEMUSA Student Portal",
+  "short_name": "CHEMUSA",
+  "description": "Your CHEMUSA student community, events, announcements, and resources.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f7f4",
+  "theme_color": "#075c4d",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
