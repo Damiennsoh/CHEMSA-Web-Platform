@@ -24,12 +24,19 @@ export default async function MemberDashboardLayout({ children }: { children: Re
   if (user) {
     const { data: member } = await supabase
       .from("members")
-      .select("id, role, status, last_announcement_read_at")
+      .select("id, role, status")
       .eq("id", user.id)
       .single();
     isOfficer = member?.status === "active" && (member?.role === "officer" || member?.role === "admin");
     memberId = member?.id ?? null;
-    lastAnnouncementReadAt = member?.last_announcement_read_at ?? null;
+    if (memberId) {
+      const { data: readState } = await supabase
+        .from("members")
+        .select("last_announcement_read_at")
+        .eq("id", memberId)
+        .single();
+      lastAnnouncementReadAt = readState?.last_announcement_read_at ?? null;
+    }
   }
 
   const nav = isOfficer ? [...navigation, adminNavigation] : navigation;
