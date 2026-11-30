@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell, BookOpen, CalendarDays, FlaskConical, Home, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import LogoutButton from "@/components/auth/LogoutButton";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: Home },
@@ -47,7 +48,10 @@ export default async function MemberDashboardLayout({ children }: { children: Re
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e6ebe6] bg-white/95 px-4 backdrop-blur sm:px-7 md:px-9">
           <Link href="/dashboard" className="flex items-center gap-2.5 md:hidden"><span className="grid size-9 place-items-center rounded-xl bg-[#075c4d] text-white"><FlaskConical aria-hidden="true" size={18} /></span><span className="text-sm font-bold tracking-[0.12em] text-[#075c4d]">CHEMUSA</span></Link>
           <p className="hidden text-sm font-semibold text-[#14211d] md:block">Member workspace</p>
-          <Link href="/dashboard" aria-label="Member profile" className="grid size-9 place-items-center rounded-full bg-[#edf5e8] text-[#075c4d]"><UserRound aria-hidden="true" size={18} /></Link>
+          <div className="flex items-center gap-2">
+            <LogoutButton className="!px-3 !py-1.5 text-xs" />
+            <Link href="/dashboard/profile" aria-label="Member profile" className="grid size-9 place-items-center rounded-full bg-[#edf5e8] text-[#075c4d]"><UserRound aria-hidden="true" size={18} /></Link>
+          </div>
         </header>
         <main className="w-full flex-1 px-4 pb-28 pt-6 sm:px-7 sm:pt-8 md:px-9 md:pb-10">{children}</main>
       </div>

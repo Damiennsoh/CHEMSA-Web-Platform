@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import LogoutButton from '@/components/auth/LogoutButton';
 
 const navigation = [
   { label: 'Overview', href: '/admin' },
@@ -36,6 +37,9 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
             <Link key={item.href} href={item.href} className="hover:text-gray-200">{item.label}</Link>
           ))}
         </nav>
+        <div className="mt-auto pt-6">
+          <LogoutButton className="w-full !bg-red-600 text-sm" />
+        </div>
       </aside>
       <main className="flex-1 p-8">{children}</main>
     </div>
