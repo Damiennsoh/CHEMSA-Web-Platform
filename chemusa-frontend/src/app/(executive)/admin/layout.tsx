@@ -32,6 +32,7 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
     <div className="flex min-h-screen">
       <aside className="w-64 bg-gray-900 text-white p-6">
         <h2 className="text-xl font-bold mb-8">CHEMUSA Admin</h2>
+        <Link href="/dashboard" className="mb-6 inline-block text-sm text-gray-300 hover:text-white">← Back to Dashboard</Link>
         <nav className="flex flex-col gap-4">
           {navigation.map((item) => (
             <Link key={item.href} href={item.href} className="hover:text-gray-200">{item.label}</Link>
