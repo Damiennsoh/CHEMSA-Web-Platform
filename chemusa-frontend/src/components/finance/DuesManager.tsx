@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 type DuesPeriod = {
   id: string; name: string; period_type: 'semester' | 'year';
@@ -35,12 +36,13 @@ export default function DuesManager() {
       amount: Math.round(parseFloat(amount) * 100),
       due_date: dueDate || null,
     });
-    if (error) alert(`Failed: ${error.message}`);
-    else { setName(''); setAmount(''); setDueDate(''); load(); router.refresh(); }
+    if (error) toast.error(`Failed: ${error.message}`);
+    else { setName(''); setAmount(''); setDueDate(''); toast.success('Dues period added'); load(); router.refresh(); }
   };
 
   const toggle = async (p: DuesPeriod) => {
     await supabase.from('dues_periods').update({ active: !p.active }).eq('id', p.id);
+    toast.success(p.active ? 'Period disabled' : 'Period enabled');
     load();
     router.refresh();
   };
@@ -48,6 +50,7 @@ export default function DuesManager() {
   const remove = async (p: DuesPeriod) => {
     if (!confirm(`Delete dues period "${p.name}"?`)) return;
     await supabase.from('dues_periods').delete().eq('id', p.id);
+    toast.success('Dues period deleted');
     load();
     router.refresh();
   };

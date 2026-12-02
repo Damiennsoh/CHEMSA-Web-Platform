@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 type Category = { id: string; type: 'income' | 'expenditure'; name: string; active: boolean };
 
@@ -25,12 +26,13 @@ export default function CategoryManager() {
   const add = async () => {
     if (!newName.trim()) return;
     const { error } = await supabase.from('finance_categories').insert({ type: newType, name: newName.trim() });
-    if (error) alert(`Failed: ${error.message}`);
-    else { setNewName(''); load(); router.refresh(); }
+    if (error) toast.error(`Failed: ${error.message}`);
+    else { setNewName(''); toast.success('Category added'); load(); router.refresh(); }
   };
 
   const toggle = async (cat: Category) => {
     await supabase.from('finance_categories').update({ active: !cat.active }).eq('id', cat.id);
+    toast.success(cat.active ? 'Category disabled' : 'Category enabled');
     load();
     router.refresh();
   };
@@ -38,6 +40,7 @@ export default function CategoryManager() {
   const remove = async (cat: Category) => {
     if (!confirm(`Delete category "${cat.name}"?`)) return;
     await supabase.from('finance_categories').delete().eq('id', cat.id);
+    toast.success('Category deleted');
     load();
     router.refresh();
   };

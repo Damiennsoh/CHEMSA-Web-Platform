@@ -1,6 +1,7 @@
 import TransactionForm from '@/components/forms/TransactionForm';
 import CategoryManager from '@/components/finance/CategoryManager';
 import DuesManager from '@/components/finance/DuesManager';
+import TransactionActions from '@/components/finance/TransactionActions';
 import { createClient } from '@/lib/supabase/server';
 import { getMemberNames, getDuesPeriods } from '@/lib/data/finance';
 
@@ -102,6 +103,7 @@ export default async function AdminFinancePage() {
               <th className="p-3">Period</th>
               <th className="p-3">Recorded by</th>
               <th className="p-3 text-right">Amount</th>
+              <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -117,10 +119,11 @@ export default async function AdminFinancePage() {
                 <td className={`p-3 text-right font-medium ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                   {t.type === 'income' ? '+' : '-'}{formatCents(Number(t.amount))}
                 </td>
+                <td className="p-3"><TransactionActions tx={t} /></td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="p-6 text-center text-gray-500">No transactions recorded yet.</td></tr>
+              <tr><td colSpan={9} className="p-6 text-center text-gray-500">No transactions recorded yet.</td></tr>
             )}
           </tbody>
         </table>

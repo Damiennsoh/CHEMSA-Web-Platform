@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { toast } from '@/lib/toast';
 
 const CATEGORIES = [
   'General', 'Meetings', 'Elections', 'Events & Activities',
@@ -15,14 +16,12 @@ export default function AnnouncementForm() {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [isPublic, setIsPublic] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
 
   const supabase = createClient();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
 
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -37,9 +36,9 @@ export default function AnnouncementForm() {
     ]);
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      toast.error(`Failed to publish: ${error.message}`);
     } else {
-      setMessage('Announcement published successfully!');
+      toast.success('Announcement published');
       setTitle('');
       setContent('');
     }
@@ -97,8 +96,6 @@ export default function AnnouncementForm() {
           required
         />
       </div>
-
-      {message && <p className={`mb-4 text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
 
       <button
         type="submit"

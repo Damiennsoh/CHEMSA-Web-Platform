@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import LogoutButton from '@/components/auth/LogoutButton';
+import { toast } from '@/lib/toast';
 import type { Member } from '@/types/database';
 
 const AVATAR_BUCKET = 'avatars';
@@ -20,7 +21,6 @@ export default function ProfileForm({ member }: { member: Member }) {
   const [avatarUrl, setAvatarUrl] = useState(member.avatar_url);
   const [loading, setLoading] = useState(false);
   const [avatarLoading, setAvatarLoading] = useState(false);
-  const [message, setMessage] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
   const router = useRouter();
@@ -28,7 +28,6 @@ export default function ProfileForm({ member }: { member: Member }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
     const { error } = await supabase
       .from('members')
       .update({
@@ -38,16 +37,16 @@ export default function ProfileForm({ member }: { member: Member }) {
         year_of_admission: yearOfAdmission ? parseInt(yearOfAdmission, 10) : null,
       })
       .eq('id', member.id);
-    setMessage(error ? `Error: ${error.message}` : 'Profile updated.');
+    if (error) toast.error(`Failed to update profile: ${error.message}`);
+    else toast.success('Profile updated');
     setLoading(false);
     router.refresh();
   };
 
   const uploadAvatar = async (file?: File) => {
     if (!file) return;
-    setMessage('');
-    if (file.size > MAX_AVATAR_SIZE) return setMessage('Image must be 5 MB or smaller.');
-    if (!allowedTypes.has(file.type)) return setMessage('Use a JPG, PNG, or WebP image.');
+    if (file.size > MAX_AVATAR_SIZE) return toast.error('Image must be 5 MB or smaller.');
+    if (!allowedTypes.has(file.type)) return toast.error('Use a JPG, PNG, or WebP image.');
 
     setAvatarLoading(true);
     const ext = file.name.split('.').pop()?.toLowerCase() ?? 'png';
@@ -57,7 +56,7 @@ export default function ProfileForm({ member }: { member: Member }) {
       .from(AVATAR_BUCKET)
       .upload(path, file, { contentType: file.type, upsert: true });
     if (uploadError) {
-      setMessage(`Avatar upload failed: ${uploadError.message}`);
+      toast.error(`Avatar upload failed: ${uploadError.message}`);
       setAvatarLoading(false);
       return;
     }
@@ -69,10 +68,10 @@ export default function ProfileForm({ member }: { member: Member }) {
       .eq('id', member.id);
 
     if (updateError) {
-      setMessage(`Avatar uploaded but profile update failed: ${updateError.message}`);
+      toast.error(`Avatar uploaded but profile update failed: ${updateError.message}`);
     } else {
       setAvatarUrl(publicUrl);
-      setMessage('Profile picture updated.');
+      toast.success('Profile picture updated');
       router.refresh();
     }
     setAvatarLoading(false);
@@ -146,7 +145,6 @@ export default function ProfileForm({ member }: { member: Member }) {
         </div>
         <p className="text-xs text-gray-400 mb-4">Student ID, status, and roles can only be changed by officers.</p>
 
-        {message && <p className={`mb-4 text-sm ${message.includes('Error') || message.includes('failed') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
         <button type="submit" disabled={loading} className="bg-primary text-white px-6 py-2 rounded hover:bg-secondary disabled:opacity-50">
           {loading ? 'Saving...' : 'Save Changes'}
         </button>

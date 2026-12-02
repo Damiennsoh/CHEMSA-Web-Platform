@@ -2,6 +2,7 @@
 import { createClient } from '@/lib/supabase/client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from '@/lib/toast';
 
 const ACADEMIC_LEVELS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
 
@@ -29,8 +30,8 @@ export default function RegisterPage() {
         },
       },
     });
-    if (!error) alert('Registration successful! Please check your email or wait for admin approval.');
-    else alert(error.message);
+    if (!error) toast.success('Registration successful! Please check your email or wait for admin approval.');
+    else toast.error(error.message);
   };
 
   const inputCls = "mb-4 min-h-12 w-full rounded-xl border border-gray-300 px-3 disabled:opacity-50";

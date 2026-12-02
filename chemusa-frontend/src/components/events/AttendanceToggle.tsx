@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 interface Props {
   eventId: string;
@@ -27,7 +28,7 @@ export default function AttendanceToggle({ eventId, memberId, name, initialAtten
       setAttended(next);
       router.refresh();
     } else {
-      alert('Failed to update attendance');
+      toast.error('Failed to update attendance');
     }
   };
 

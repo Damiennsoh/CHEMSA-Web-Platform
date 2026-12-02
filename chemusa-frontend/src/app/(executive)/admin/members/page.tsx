@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Member, MembershipStatus, MemberRole, AcademicLevel } from '@/types/database';
+import { toast } from '@/lib/toast';
 
 const LEVELS: AcademicLevel[] = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
 const STATUSES: MembershipStatus[] = ['pending', 'active', 'inactive'];
@@ -62,8 +63,9 @@ export default function MembersAdminPage() {
     const { error } = await supabase.from('members').update({ status: newStatus }).eq('id', id);
     if (!error) {
       setMembers(members.map(m => m.id === id ? { ...m, status: newStatus } : m));
+      toast.success(`Member ${newStatus === 'active' ? 'approved' : 'deactivated'}`);
     } else {
-      alert(`Failed to update status: ${error.message}`);
+      toast.error(`Failed to update status: ${error.message}`);
     }
   };
 
@@ -71,8 +73,9 @@ export default function MembersAdminPage() {
     const { error } = await supabase.from('members').update({ role: newRole }).eq('id', id);
     if (!error) {
       setMembers(members.map(m => m.id === id ? { ...m, role: newRole } : m));
+      toast.success('Role updated');
     } else {
-      alert(`Failed to update role: ${error.message}`);
+      toast.error(`Failed to update role: ${error.message}`);
     }
   };
 
@@ -88,9 +91,10 @@ export default function MembersAdminPage() {
     }).eq('id', editingId);
     setSaving(false);
     if (error) {
-      alert(`Failed to save: ${error.message}`);
+      toast.error(`Failed to save: ${error.message}`);
       return;
     }
+    toast.success('Member updated');
     setMembers(members.map(m => m.id === editingId ? {
       ...m,
       student_id: edit.student_id || '',
@@ -115,6 +119,9 @@ export default function MembersAdminPage() {
     });
     const data = await res.json();
     setImportResults(data.results ?? [{ email: '-', status: 'error', error: data.error || 'Import failed' }]);
+    const created = (data.results ?? []).filter((r: ImportResult) => r.status === 'created' || r.status === 'partial').length;
+    if (created > 0) toast.success(`Imported ${created} member(s)`);
+    else toast.error(data.error || 'No members were imported');
     setImporting(false);
     fetchMembers();
     if (fileRef.current) fileRef.current.value = '';

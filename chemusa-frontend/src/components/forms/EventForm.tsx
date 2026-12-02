@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 export default function EventForm() {
   const [title, setTitle] = useState('');
@@ -12,7 +13,6 @@ export default function EventForm() {
   const [location, setLocation] = useState('');
   const [requiresRegistration, setRequiresRegistration] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
 
   const supabase = createClient();
   const router = useRouter();
@@ -20,7 +20,6 @@ export default function EventForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
 
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from('events').insert({
@@ -34,9 +33,9 @@ export default function EventForm() {
     });
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      toast.error(`Failed to create event: ${error.message}`);
     } else {
-      setMessage('Event created.');
+      toast.success('Event created');
       setTitle(''); setDescription(''); setDate(''); setTime(''); setLocation('');
       router.refresh();
     }
@@ -57,7 +56,6 @@ export default function EventForm() {
         <input type="checkbox" checked={requiresRegistration} onChange={(e) => setRequiresRegistration(e.target.checked)} />
         Requires member registration
       </label>
-      {message && <p className={`mb-4 text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
       <button type="submit" disabled={loading} className="bg-primary text-white px-6 py-2 rounded hover:bg-secondary disabled:opacity-50">
         {loading ? 'Creating...' : 'Create Event'}
       </button>

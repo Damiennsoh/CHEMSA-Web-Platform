@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import type { Member } from '@/types/database';
+import { toast } from '@/lib/toast';
 
 export default function ExecutiveForm({ members }: { members: Member[] }) {
   const [memberId, setMemberId] = useState('');
@@ -11,7 +12,6 @@ export default function ExecutiveForm({ members }: { members: Member[] }) {
   const [termStart, setTermStart] = useState(new Date().toISOString().split('T')[0]);
   const [termEnd, setTermEnd] = useState('');
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
 
   const supabase = createClient();
   const router = useRouter();
@@ -19,7 +19,6 @@ export default function ExecutiveForm({ members }: { members: Member[] }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
 
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from('executives').insert({
@@ -30,11 +29,11 @@ export default function ExecutiveForm({ members }: { members: Member[] }) {
     });
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      toast.error(`Failed to assign office: ${error.message}`);
     } else {
       // Grant officer role so they can access admin functions
       await supabase.from('members').update({ role: 'officer', status: 'active' }).eq('id', memberId);
-      setMessage('Executive assigned.');
+      toast.success('Executive assigned');
       setMemberId(''); setOffice(''); setTermEnd('');
       router.refresh();
     }
@@ -61,7 +60,6 @@ export default function ExecutiveForm({ members }: { members: Member[] }) {
           <input type="date" value={termEnd} onChange={(e) => setTermEnd(e.target.value)} className="mt-1 w-full p-2 border rounded" />
         </label>
       </div>
-      {message && <p className={`mb-4 text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
       <button type="submit" disabled={loading || !memberId} className="bg-primary text-white px-6 py-2 rounded hover:bg-secondary disabled:opacity-50">
         {loading ? 'Assigning...' : 'Assign Office'}
       </button>

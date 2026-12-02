@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 export default function EndTermButton({ executiveId }: { executiveId: string }) {
   const [loading, setLoading] = useState(false);
@@ -12,9 +13,10 @@ export default function EndTermButton({ executiveId }: { executiveId: string }) 
   const endTerm = async () => {
     setLoading(true);
     const today = new Date().toISOString().split('T')[0];
-    await supabase.from('executives').update({ is_current: false, term_end: today }).eq('id', executiveId);
+    const { error } = await supabase.from('executives').update({ is_current: false, term_end: today }).eq('id', executiveId);
     setLoading(false);
-    router.refresh();
+    if (error) toast.error('Failed to end term');
+    else { toast.success('Term ended'); router.refresh(); }
   };
 
   return (

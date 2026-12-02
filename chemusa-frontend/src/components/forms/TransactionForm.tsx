@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 const FALLBACK_INCOME = ['Membership Dues', 'Fundraising', 'Donations', 'Event Fees', 'Project Income', 'Other Income'];
 const FALLBACK_EXPENSE = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
@@ -15,7 +16,6 @@ export default function TransactionForm() {
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
   const [incomeCategories, setIncomeCategories] = useState<string[]>(FALLBACK_INCOME);
   const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
   const [payerId, setPayerId] = useState('');
@@ -41,7 +41,6 @@ export default function TransactionForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setMessage('');
 
     const amountInCents = Math.round(parseFloat(amount) * 100);
     const { data: { user } } = await supabase.auth.getUser();
@@ -60,11 +59,13 @@ export default function TransactionForm() {
     ]);
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      toast.error(`Failed to record transaction: ${error.message}`);
     } else {
-      setMessage('Transaction recorded successfully!');
+      toast.success('Transaction recorded successfully');
       setAmount('');
       setDescription('');
+      setPayerId('');
+      setDuesPeriodId('');
       router.refresh();
     }
     setLoading(false);
@@ -161,8 +162,6 @@ export default function TransactionForm() {
           required
         />
       </div>
-
-      {message && <p className={`mb-4 text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</p>}
 
       <button
         type="submit"

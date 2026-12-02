@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowDownToLine, FileText, LoaderCircle, Search, ShieldCheck, Trash2, UploadCloud, X } from "lucide-react";
+import { ArrowDownToLine, FileText, LoaderCircle, Search, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
+import { toast } from "@/lib/toast";
 
 type Visibility = "public" | "members" | "executives";
 type DocumentRecord = { id: string; title: string; file_path: string; visibility: Visibility; created_at: string };
@@ -24,8 +25,6 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("members");
 
@@ -35,7 +34,7 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
       .from("documents")
       .select("id,title,file_path,visibility,created_at")
       .order("created_at", { ascending: false });
-    if (queryError) setError("We couldn’t load the document library. Please try again.");
+    if (queryError) toast.error("We couldn’t load the document library. Please try again.");
     else setDocuments((data ?? []) as DocumentRecord[]);
     setLoading(false);
   }, [supabase]);
@@ -49,24 +48,22 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
 
   async function uploadFile(file?: File) {
     if (!file || !canManage) return;
-    setError("");
-    setNotice("");
     const cleanTitle = title.trim() || file.name.replace(/\.[^.]+$/, "");
-    if (!cleanTitle) return setError("Add a title for this document.");
-    if (file.size > MAX_FILE_SIZE) return setError("Files must be 20 MB or smaller.");
-    if (!allowedTypes.has(file.type)) return setError("This file type isn’t supported. Upload a PDF, image, Office document, or text file.");
+    if (!cleanTitle) return toast.error("Add a title for this document.");
+    if (file.size > MAX_FILE_SIZE) return toast.error("Files must be 20 MB or smaller.");
+    if (!allowedTypes.has(file.type)) return toast.error("This file type isn’t supported. Upload a PDF, image, Office document, or text file.");
 
     setBusy(true);
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
-      setError("Please sign in again before uploading.");
+      toast.error("Please sign in again before uploading.");
       setBusy(false);
       return;
     }
     const objectPath = `${authData.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     const { error: uploadError } = await supabase.storage.from(BUCKET).upload(objectPath, file, { contentType: file.type, upsert: false });
     if (uploadError) {
-      setError("The file couldn’t be uploaded. Check your access and try again.");
+      toast.error("The file couldn’t be uploaded. Check your access and try again.");
       setBusy(false);
       return;
     }
@@ -78,23 +75,22 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
     });
     if (recordError) {
       await supabase.storage.from(BUCKET).remove([objectPath]);
-      setError("The file was uploaded, but couldn’t be added to the library. Please try again.");
+      toast.error("The file was uploaded, but couldn’t be added to the library. Please try again.");
       setBusy(false);
       return;
     }
     setTitle("");
     setVisibility("members");
     if (inputRef.current) inputRef.current.value = "";
-    setNotice("Document added to the library.");
+    toast.success("Document added to the library");
     await loadDocuments();
     setBusy(false);
   }
 
   async function openDocument(item: DocumentRecord) {
-    setError("");
     const { data, error: signedUrlError } = await supabase.storage.from(BUCKET).createSignedUrl(item.file_path, 60);
     if (signedUrlError || !data?.signedUrl) {
-      setError("This file isn’t available to your account.");
+      toast.error("This file isn’t available to your account.");
       return;
     }
     window.location.assign(data.signedUrl);
@@ -103,21 +99,20 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
   async function deleteDocument(item: DocumentRecord) {
     if (!canManage || !window.confirm(`Delete “${item.title}” from the library?`)) return;
     setBusy(true);
-    setError("");
     const { error: fileError } = await supabase.storage.from(BUCKET).remove([item.file_path]);
     if (fileError) {
-      setError("The file could not be removed. Please try again.");
+      toast.error("The file could not be removed. Please try again.");
       setBusy(false);
       return;
     }
     const { error: rowError } = await supabase.from("documents").delete().eq("id", item.id);
     if (rowError) {
-      setError("The file was removed, but its library entry could not be deleted. Contact an administrator.");
+      toast.error("The file was removed, but its library entry could not be deleted. Contact an administrator.");
       setBusy(false);
       return;
     }
     setDocuments((current) => current.filter((document) => document.id !== item.id));
-    setNotice("Document deleted.");
+    toast.success("Document deleted");
     setBusy(false);
   }
 
@@ -133,9 +128,6 @@ export function DocumentsLibrary({ canManage = false }: { canManage?: boolean })
           <ShieldCheck aria-hidden="true" size={15} /> Private file storage
         </div>
       </div>
-
-      {error && <div role="alert" className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-[#f1d4ce] bg-[#fff6f3] px-4 py-3 text-sm text-[#963f31]"><p>{error}</p><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={17} /></button></div>}
-      {notice && <div role="status" className="mt-5 rounded-xl border border-[#d4e8d7] bg-[#f3faf3] px-4 py-3 text-sm text-[#35664b]">{notice}</div>}
 
       {canManage && <form className="mt-6 rounded-2xl border border-[#e4e9e4] bg-white p-5 shadow-sm sm:p-6" onSubmit={(event) => { event.preventDefault(); void uploadFile(inputRef.current?.files?.[0]); }}>
         <div className="mb-5 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[#eaf4ea] text-[#176b53]"><UploadCloud aria-hidden="true" size={20} /></span><div><h2 className="font-semibold text-[#18241f]">Add a document</h2><p className="mt-0.5 text-xs text-[#748078]">Up to 20 MB · PDF, images, Office files, or text</p></div></div>

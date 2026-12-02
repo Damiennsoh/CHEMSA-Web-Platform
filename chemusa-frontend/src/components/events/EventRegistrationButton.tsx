@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 
 export default function EventRegistrationButton({ eventId, registered }: { eventId: string; registered: boolean }) {
   const [isRegistered, setIsRegistered] = useState(registered);
@@ -16,11 +17,13 @@ export default function EventRegistrationButton({ eventId, registered }: { event
     if (!user) { setLoading(false); return; }
 
     if (isRegistered) {
-      await supabase.from('event_registrations').delete().eq('event_id', eventId).eq('member_id', user.id);
-      setIsRegistered(false);
+      const { error } = await supabase.from('event_registrations').delete().eq('event_id', eventId).eq('member_id', user.id);
+      if (!error) { setIsRegistered(false); toast.success('Registration cancelled'); }
+      else toast.error('Failed to cancel registration');
     } else {
       const { error } = await supabase.from('event_registrations').insert({ event_id: eventId, member_id: user.id });
-      if (!error) setIsRegistered(true);
+      if (!error) { setIsRegistered(true); toast.success('Registered for event'); }
+      else toast.error(error.code === '23505' ? 'You are already registered' : 'Registration failed');
     }
     setLoading(false);
     router.refresh();

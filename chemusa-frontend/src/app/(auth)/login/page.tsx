@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from '@/lib/toast';
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -14,7 +15,7 @@ export default function LoginPage() {
     if (!supabase) return;
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (!error) router.push('/dashboard');
-    else alert(error.message);
+    else toast.error(error.message);
   };
   return (
     <div className="flex min-h-screen items-center justify-center">
