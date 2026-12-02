@@ -45,6 +45,19 @@ create table public.members (
   created_at timestamptz not null default now()
 );
 
+-- Dues periods: admins define per-semester or per-year dues with an
+-- amount and due date; members see paid/missed status against these.
+create table public.dues_periods (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  period_type text not null check (period_type in ('semester', 'year')),
+  amount bigint not null,
+  due_date date,
+  active boolean not null default true,
+  created_by uuid references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
 -- Money is stored as integer cents to avoid floating-point errors
 create table public.transactions (
   id uuid primary key default gen_random_uuid(),
@@ -55,6 +68,7 @@ create table public.transactions (
   transaction_date date not null default current_date,
   recorded_by uuid references auth.users (id),
   payer_id uuid references public.members (id) on delete set null,
+  dues_period_id uuid references public.dues_periods (id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -255,6 +269,20 @@ create policy "members read finance categories"
 
 create policy "admins manage finance categories"
   on public.finance_categories for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- Dues periods: all members read, only admins manage
+alter table public.dues_periods enable row level security;
+
+create policy "members read dues periods"
+  on public.dues_periods for select
+  to authenticated
+  using (true);
+
+create policy "admins manage dues periods"
+  on public.dues_periods for all
   to authenticated
   using (public.is_admin())
   with check (public.is_admin());

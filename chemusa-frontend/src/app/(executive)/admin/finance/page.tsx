@@ -1,7 +1,8 @@
 import TransactionForm from '@/components/forms/TransactionForm';
 import CategoryManager from '@/components/finance/CategoryManager';
+import DuesManager from '@/components/finance/DuesManager';
 import { createClient } from '@/lib/supabase/server';
-import { getMemberNames } from '@/lib/data/finance';
+import { getMemberNames, getDuesPeriods } from '@/lib/data/finance';
 
 function formatCents(cents: number) {
   return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
@@ -23,6 +24,8 @@ export default async function AdminFinancePage() {
 
   const rows = transactions ?? [];
   const nameMap = await getMemberNames(rows.flatMap((t) => [t.payer_id, t.recorded_by]));
+  const duesPeriods = await getDuesPeriods();
+  const periodNames = new Map(duesPeriods.map((p) => [p.id, p.name]));
   const income = rows.filter((t) => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
   const expenditure = rows.filter((t) => t.type === 'expenditure').reduce((sum, t) => sum + Number(t.amount), 0);
 
@@ -96,6 +99,7 @@ export default async function AdminFinancePage() {
               <th className="p-3">Category</th>
               <th className="p-3">Description</th>
               <th className="p-3">Payer</th>
+              <th className="p-3">Period</th>
               <th className="p-3">Recorded by</th>
               <th className="p-3 text-right">Amount</th>
             </tr>
@@ -108,6 +112,7 @@ export default async function AdminFinancePage() {
                 <td className="p-3">{t.category}</td>
                 <td className="p-3">{t.description}</td>
                 <td className="p-3">{t.payer_id ? nameMap.get(t.payer_id) ?? '—' : '—'}</td>
+                <td className="p-3">{t.dues_period_id ? periodNames.get(t.dues_period_id) ?? '—' : '—'}</td>
                 <td className="p-3">{t.recorded_by ? nameMap.get(t.recorded_by) ?? '—' : '—'}</td>
                 <td className={`p-3 text-right font-medium ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                   {t.type === 'income' ? '+' : '-'}{formatCents(Number(t.amount))}
@@ -115,13 +120,14 @@ export default async function AdminFinancePage() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={7} className="p-6 text-center text-gray-500">No transactions recorded yet.</td></tr>
+              <tr><td colSpan={8} className="p-6 text-center text-gray-500">No transactions recorded yet.</td></tr>
             )}
           </tbody>
         </table>
       </div>
 
       {isAdmin && <CategoryManager />}
+      {isAdmin && <DuesManager />}
     </div>
   );
 }

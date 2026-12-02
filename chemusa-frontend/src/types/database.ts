@@ -14,7 +14,12 @@ export interface Transaction {
   id: string; type: 'income' | 'expenditure'; category: string;
   amount: number; // stored in cents (integer)
   description: string; transaction_date: string; recorded_by: string;
-  payer_id: string | null; created_at: string;
+  payer_id: string | null; dues_period_id: string | null; created_at: string;
+}
+
+export interface DuesPeriod {
+  id: string; name: string; period_type: 'semester' | 'year';
+  amount: number; due_date: string | null; active: boolean; created_at: string;
 }
 
 export interface Announcement {

@@ -115,3 +115,29 @@ grant select on public.financial_summary to authenticated;
 drop policy if exists "read transactions" on public.transactions;
 create policy "read transactions" on public.transactions for select to authenticated
   using (public.is_officer() or payer_id = auth.uid());
+
+-- 8. Dues periods + payment tracking
+create table if not exists public.dues_periods (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  period_type text not null check (period_type in ('semester', 'year')),
+  amount bigint not null,
+  due_date date,
+  active boolean not null default true,
+  created_by uuid references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+alter table public.dues_periods enable row level security;
+
+drop policy if exists "members read dues periods" on public.dues_periods;
+create policy "members read dues periods"
+  on public.dues_periods for select to authenticated using (true);
+
+drop policy if exists "admins manage dues periods" on public.dues_periods;
+create policy "admins manage dues periods"
+  on public.dues_periods for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+alter table public.transactions
+  add column if not exists dues_period_id uuid references public.dues_periods (id) on delete set null;

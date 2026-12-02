@@ -19,6 +19,8 @@ export default function TransactionForm() {
   const [incomeCategories, setIncomeCategories] = useState<string[]>(FALLBACK_INCOME);
   const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
   const [payerId, setPayerId] = useState('');
+  const [duesPeriodId, setDuesPeriodId] = useState('');
+  const [duesPeriods, setDuesPeriods] = useState<{ id: string; name: string; amount: number }[]>([]);
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
 
   const supabase = createClient();
@@ -32,6 +34,8 @@ export default function TransactionForm() {
     });
     supabase.from('members').select('id, full_name').eq('status', 'active').order('full_name')
       .then(({ data }) => { if (data) setMembers(data); });
+    supabase.from('dues_periods').select('id, name, amount').eq('active', true).order('due_date', { ascending: false })
+      .then(({ data }) => { if (data) setDuesPeriods(data); });
   }, [supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -50,6 +54,7 @@ export default function TransactionForm() {
         description,
         transaction_date: date,
         payer_id: MEMBER_SPECIFIC_CATEGORIES.includes(category) ? payerId : null,
+        dues_period_id: category === 'Membership Dues' ? duesPeriodId || null : null,
         recorded_by: user?.id,
       },
     ]);
@@ -103,6 +108,18 @@ export default function TransactionForm() {
           <select value={payerId} onChange={(e) => setPayerId(e.target.value)} className="w-full p-2 border rounded" required>
             <option value="">Select member...</option>
             {members.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </select>
+        </div>
+      )}
+
+      {category === 'Membership Dues' && duesPeriods.length > 0 && (
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Dues period</label>
+          <select value={duesPeriodId} onChange={(e) => setDuesPeriodId(e.target.value)} className="w-full p-2 border rounded">
+            <option value="">No specific period</option>
+            {duesPeriods.map((p) => (
+              <option key={p.id} value={p.id}>{p.name} (${(p.amount / 100).toFixed(2)})</option>
+            ))}
           </select>
         </div>
       )}

@@ -1,21 +1,34 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { getFinancialSummary, getTransactions, formatCents } from '@/lib/data/finance';
+import { getFinancialSummary, getTransactions, getDuesPeriods, formatCents } from '@/lib/data/finance';
 
 export default async function MemberFinancePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [summary, myTransactions] = await Promise.all([
+  const [summary, myTransactions, periods] = await Promise.all([
     getFinancialSummary(),
     getTransactions(user.id),
+    getDuesPeriods(),
   ]);
+
+  const today = new Date().toISOString().split('T')[0];
+  const duesPaidByPeriod = new Map<string, { amount: number; date: string }>();
+  for (const t of myTransactions as any[]) {
+    if (t.dues_period_id && t.type === 'income') {
+      const existing = duesPaidByPeriod.get(t.dues_period_id);
+      const amt = Number(t.amount);
+      if (!existing || amt > existing.amount) {
+        duesPaidByPeriod.set(t.dues_period_id, { amount: amt, date: t.transaction_date });
+      }
+    }
+  }
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-2">Finance Summary</h1>
-      <p className="text-sm text-gray-500 mb-6">Read-only overview of CHEMUSA finances.</p>
+      <h1 className="text-2xl font-bold mb-2">Finance</h1>
+      <p className="text-sm text-gray-500 mb-6">Your membership dues status and a read-only view of CHEMUSA finances.</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 max-w-2xl">
         <div className="bg-white p-5 rounded-lg shadow border">
@@ -32,9 +45,55 @@ export default async function MemberFinancePage() {
         </div>
       </div>
 
+      <h2 className="text-lg font-semibold mb-1">My Dues</h2>
+      <p className="text-sm text-gray-500 mb-3">Your payment status for each dues period.</p>
+      <div className="bg-white rounded-lg shadow border overflow-x-auto mb-8 max-w-3xl">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b bg-gray-50">
+              <th className="p-3">Period</th>
+              <th className="p-3">Type</th>
+              <th className="p-3">Amount Due</th>
+              <th className="p-3">Due Date</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Paid</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((p) => {
+              const paid = duesPaidByPeriod.get(p.id);
+              const missed = !paid && p.due_date && p.due_date < today;
+              return (
+                <tr key={p.id} className="border-b">
+                  <td className="p-3 font-medium">{p.name}</td>
+                  <td className="p-3 capitalize">{p.period_type}</td>
+                  <td className="p-3">{formatCents(Number(p.amount))}</td>
+                  <td className="p-3">{p.due_date ?? '—'}</td>
+                  <td className="p-3">
+                    {paid ? (
+                      <span className="px-2 py-1 rounded text-xs font-bold bg-green-100 text-green-800">Paid</span>
+                    ) : missed ? (
+                      <span className="px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-800">Missed</span>
+                    ) : (
+                      <span className="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-800">Pending</span>
+                    )}
+                  </td>
+                  <td className="p-3 text-gray-600">
+                    {paid ? `${formatCents(paid.amount)} on ${paid.date}` : '—'}
+                  </td>
+                </tr>
+              );
+            })}
+            {periods.length === 0 && (
+              <tr><td colSpan={6} className="p-6 text-center text-gray-500">No dues periods have been set up yet.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
       <h2 className="text-lg font-semibold mb-1">My Transactions</h2>
-      <p className="text-sm text-gray-500 mb-3">Payments recorded against your membership (e.g. dues).</p>
-      <div className="bg-white rounded-lg shadow border overflow-x-auto">
+      <p className="text-sm text-gray-500 mb-3">Payments recorded against your membership.</p>
+      <div className="bg-white rounded-lg shadow border overflow-x-auto max-w-3xl">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b bg-gray-50">
@@ -45,7 +104,7 @@ export default async function MemberFinancePage() {
             </tr>
           </thead>
           <tbody>
-            {myTransactions.map((t: any) => (
+            {(myTransactions as any[]).map((t) => (
               <tr key={t.id} className="border-b">
                 <td className="p-3">{t.transaction_date}</td>
                 <td className="p-3">{t.category}</td>
@@ -55,7 +114,7 @@ export default async function MemberFinancePage() {
                 </td>
               </tr>
             ))}
-            {myTransactions.length === 0 && (
+            {(myTransactions as any[]).length === 0 && (
               <tr><td colSpan={4} className="p-6 text-center text-gray-500">No transactions recorded for you yet.</td></tr>
             )}
           </tbody>
