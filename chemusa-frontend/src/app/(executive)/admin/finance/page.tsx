@@ -2,6 +2,7 @@ import TransactionForm from '@/components/forms/TransactionForm';
 import CategoryManager from '@/components/finance/CategoryManager';
 import DuesManager from '@/components/finance/DuesManager';
 import TransactionLedger from '@/components/finance/TransactionLedger';
+import DuesReport from '@/components/finance/DuesReport';
 import { createClient } from '@/lib/supabase/server';
 import { getMemberNames, getDuesPeriods } from '@/lib/data/finance';
 
@@ -27,6 +28,9 @@ export default async function AdminFinancePage() {
   const nameMap = await getMemberNames(rows.flatMap((t) => [t.payer_id, t.recorded_by]));
   const duesPeriods = await getDuesPeriods();
   const periodNames = new Map(duesPeriods.map((p) => [p.id, p.name]));
+  const { data: memberRows } = isAdmin
+    ? await supabase.from('members').select('id, full_name, status')
+    : { data: [] };
   const income = rows.filter((t) => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
   const expenditure = rows.filter((t) => t.type === 'expenditure').reduce((sum, t) => sum + Number(t.amount), 0);
 
@@ -98,6 +102,7 @@ export default async function AdminFinancePage() {
         duesPeriods={duesPeriods}
       />
 
+      {isAdmin && <DuesReport periods={duesPeriods} transactions={rows} members={memberRows ?? []} />}
       {isAdmin && <CategoryManager />}
       {isAdmin && <DuesManager />}
     </div>

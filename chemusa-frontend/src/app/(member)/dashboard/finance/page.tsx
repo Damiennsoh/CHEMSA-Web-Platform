@@ -22,8 +22,12 @@ export default async function MemberFinancePage() {
     if (t.dues_period_id && t.type === 'income') {
       const existing = duesPaidByPeriod.get(t.dues_period_id);
       const amt = Number(t.amount);
-      if (!existing || amt > existing.amount) {
-        duesPaidByPeriod.set(t.dues_period_id, { amount: amt, date: t.transaction_date });
+      const date = String(t.transaction_date);
+      if (existing) {
+        existing.amount += amt;
+        if (date > existing.date) existing.date = date;
+      } else {
+        duesPaidByPeriod.set(t.dues_period_id, { amount: amt, date });
       }
     }
   }
@@ -80,16 +84,23 @@ export default async function MemberFinancePage() {
           <tbody>
             {periods.map((p) => {
               const paid = duesPaidByPeriod.get(p.id);
+              const expected = Number(p.amount);
+              const paidAmount = paid ? paid.amount : 0;
+              const remaining = Math.max(expected - paidAmount, 0);
+              const isFullyPaid = paidAmount >= expected && expected > 0;
+              const isPartial = paidAmount > 0 && !isFullyPaid;
               const missed = !paid && p.due_date && p.due_date < today;
               return (
                 <tr key={p.id} className="border-b">
                   <td className="p-3 font-medium">{p.name}</td>
                   <td className="p-3 capitalize">{p.period_type}</td>
-                  <td className="p-3">{formatCents(Number(p.amount))}</td>
+                  <td className="p-3">{formatCents(expected)}</td>
                   <td className="p-3">{p.due_date ?? '—'}</td>
                   <td className="p-3">
-                    {paid ? (
+                    {isFullyPaid ? (
                       <span className="px-2 py-1 rounded text-xs font-bold bg-green-100 text-green-800">Paid</span>
+                    ) : isPartial ? (
+                      <span className="px-2 py-1 rounded text-xs font-bold bg-blue-100 text-blue-800">Partially Paid</span>
                     ) : missed ? (
                       <span className="px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-800">Missed</span>
                     ) : (
@@ -97,7 +108,13 @@ export default async function MemberFinancePage() {
                     )}
                   </td>
                   <td className="p-3 text-gray-600">
-                    {paid ? `${formatCents(paid.amount)} on ${paid.date}` : '—'}
+                    {paidAmount > 0 ? (
+                      <span>
+                        {formatCents(paidAmount)} of {formatCents(expected)} paid
+                        {isPartial && <span className="text-red-600"> — {formatCents(remaining)} remaining</span>}
+                        <span className="block text-xs text-gray-400">latest: {paid!.date}</span>
+                      </span>
+                    ) : '—'}
                   </td>
                 </tr>
               );
