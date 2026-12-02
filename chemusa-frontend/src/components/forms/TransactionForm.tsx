@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 
 const FALLBACK_INCOME = ['Membership Dues', 'Fundraising', 'Donations', 'Event Fees', 'Project Income', 'Other Income'];
 const FALLBACK_EXPENSE = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
+const MEMBER_SPECIFIC_CATEGORIES = ['Membership Dues', 'Event Fees'];
 
 export default function TransactionForm() {
   const [type, setType] = useState<'income' | 'expenditure'>('income');
@@ -17,6 +18,8 @@ export default function TransactionForm() {
   const [message, setMessage] = useState('');
   const [incomeCategories, setIncomeCategories] = useState<string[]>(FALLBACK_INCOME);
   const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
+  const [payerId, setPayerId] = useState('');
+  const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
 
   const supabase = createClient();
   const router = useRouter();
@@ -27,6 +30,8 @@ export default function TransactionForm() {
       setIncomeCategories(data.filter((c) => c.type === 'income').map((c) => c.name));
       setExpenseCategories(data.filter((c) => c.type === 'expenditure').map((c) => c.name));
     });
+    supabase.from('members').select('id, full_name').eq('status', 'active').order('full_name')
+      .then(({ data }) => { if (data) setMembers(data); });
   }, [supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,6 +49,7 @@ export default function TransactionForm() {
         amount: amountInCents,
         description,
         transaction_date: date,
+        payer_id: MEMBER_SPECIFIC_CATEGORIES.includes(category) ? payerId : null,
         recorded_by: user?.id,
       },
     ]);
@@ -90,6 +96,16 @@ export default function TransactionForm() {
           </select>
         </div>
       </div>
+
+      {MEMBER_SPECIFIC_CATEGORIES.includes(category) && (
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Member who paid</label>
+          <select value={payerId} onChange={(e) => setPayerId(e.target.value)} className="w-full p-2 border rounded" required>
+            <option value="">Select member...</option>
+            {members.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </select>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div>

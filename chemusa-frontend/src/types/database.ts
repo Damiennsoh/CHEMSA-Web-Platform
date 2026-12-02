@@ -13,7 +13,8 @@ export interface Member {
 export interface Transaction {
   id: string; type: 'income' | 'expenditure'; category: string;
   amount: number; // stored in cents (integer)
-  description: string; transaction_date: string; recorded_by: string; created_at: string;
+  description: string; transaction_date: string; recorded_by: string;
+  payer_id: string | null; created_at: string;
 }
 
 export interface Announcement {

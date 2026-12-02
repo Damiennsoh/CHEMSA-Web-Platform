@@ -54,8 +54,20 @@ create table public.transactions (
   description text,
   transaction_date date not null default current_date,
   recorded_by uuid references auth.users (id),
+  payer_id uuid references public.members (id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+-- Members see only totals via this view; individual ledger rows are
+-- restricted by RLS to officers and the payer.
+create or replace view public.financial_summary as
+select
+  coalesce(sum(case when type = 'income' then amount else 0 end), 0)::bigint as total_income,
+  coalesce(sum(case when type = 'expenditure' then amount else 0 end), 0)::bigint as total_expenditure,
+  coalesce(sum(case when type = 'income' then amount else -amount end), 0)::bigint as current_balance
+from public.transactions;
+
+grant select on public.financial_summary to authenticated;
 
 create table public.announcements (
   id uuid primary key default gen_random_uuid(),
@@ -275,11 +287,11 @@ create policy "officers manage members"
   using (public.is_officer())
   with check (public.is_officer());
 
--- Transactions: officers enter, all members read
-create policy "members read transactions"
+-- Transactions: officers see all, members see only rows they paid
+create policy "read transactions"
   on public.transactions for select
   to authenticated
-  using (true);
+  using (public.is_officer() or payer_id = auth.uid());
 
 create policy "officers manage transactions"
   on public.transactions for all

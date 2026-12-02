@@ -1,27 +1,24 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CalendarDays, CircleDollarSign, FlaskConical } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-
-function formatCents(cents: number) {
-  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-}
+import { getFinancialSummary, formatCents } from "@/lib/data/finance";
 
 export default async function MemberDashboard() {
   const supabase = await createClient();
   const today = new Date().toISOString().split('T')[0];
 
-  const [{ data: transactions }, { count: upcomingEvents }, { count: announcements }] = await Promise.all([
-    supabase.from('transactions').select('type, amount'),
+  const [{ count: upcomingEvents }, { count: announcements }, summary] = await Promise.all([
     supabase.from('events').select('id', { count: 'exact', head: true }).gte('event_date', today),
     supabase.from('announcements').select('id', { count: 'exact', head: true }),
+    getFinancialSummary(),
   ]);
 
-  const rows = transactions ?? [];
-  const income = rows.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
-  const expenditure = rows.filter((t) => t.type === 'expenditure').reduce((s, t) => s + Number(t.amount), 0);
+  const income = Number(summary?.total_income ?? 0);
+  const expenditure = Number(summary?.total_expenditure ?? 0);
+  const balance = Number(summary?.current_balance ?? income - expenditure);
 
   const overview = [
-    { label: "Current balance", value: formatCents(income - expenditure), caption: "Read-only account summary", icon: CircleDollarSign },
+    { label: "Current balance", value: formatCents(balance), caption: "Association balance (read-only)", icon: CircleDollarSign },
     { label: "Upcoming events", value: String(upcomingEvents ?? 0), caption: upcomingEvents ? "View what's scheduled" : "Nothing scheduled yet", icon: CalendarDays },
     { label: "Announcements", value: String(announcements ?? 0), caption: "Latest association updates", icon: Bell },
   ];
