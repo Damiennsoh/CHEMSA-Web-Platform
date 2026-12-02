@@ -33,7 +33,7 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
     <div className="flex min-h-screen">
       <aside className="w-64 bg-gray-900 text-white p-6">
         <div className="flex items-center gap-3 mb-8">
-          <Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={40} height={40} className="size-10 rounded-xl object-cover" />
+          <Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={48} height={48} className="size-12 rounded-2xl object-cover" />
           <h2 className="text-xl font-bold">CHEMUSA Admin</h2>
         </div>
         <Link href="/dashboard" className="mb-6 inline-block text-sm text-gray-300 hover:text-white">← Back to Dashboard</Link>
