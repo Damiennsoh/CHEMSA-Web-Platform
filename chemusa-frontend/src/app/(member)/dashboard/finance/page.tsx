@@ -13,6 +13,9 @@ export default async function MemberFinancePage() {
     getDuesPeriods(),
   ]);
 
+  const myPayments = (myTransactions as any[]).filter((t) => t.type === 'income');
+  const myTotalPaid = myPayments.reduce((s, t) => s + Number(t.amount), 0);
+
   const today = new Date().toISOString().split('T')[0];
   const duesPaidByPeriod = new Map<string, { amount: number; date: string }>();
   for (const t of myTransactions as any[]) {
@@ -30,18 +33,33 @@ export default async function MemberFinancePage() {
       <h1 className="text-2xl font-bold mb-2">Finance</h1>
       <p className="text-sm text-gray-500 mb-6">Your membership dues status and a read-only view of CHEMUSA finances.</p>
 
+      <h2 className="text-lg font-semibold mb-1 mt-8">Association Overview</h2>
+      <p className="text-sm text-gray-500 mb-3">Overall CHEMUSA finances — totals only, individual transactions are private to officers.</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 max-w-2xl">
         <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Total Income</p>
+          <p className="text-sm text-gray-500">Association Income</p>
           <p className="text-2xl font-bold text-green-600">{formatCents(Number(summary?.total_income ?? 0))}</p>
         </div>
         <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Total Expenditure</p>
+          <p className="text-sm text-gray-500">Association Expenditure</p>
           <p className="text-2xl font-bold text-red-600">{formatCents(Number(summary?.total_expenditure ?? 0))}</p>
         </div>
         <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Current Balance</p>
+          <p className="text-sm text-gray-500">Association Balance</p>
           <p className="text-2xl font-bold">{formatCents(Number(summary?.current_balance ?? 0))}</p>
+        </div>
+      </div>
+
+      <h2 className="text-lg font-semibold mb-1">My Contributions</h2>
+      <p className="text-sm text-gray-500 mb-3">What you have personally paid toward CHEMUSA.</p>
+      <div className="bg-white rounded-lg shadow border p-5 mb-8 max-w-3xl flex flex-wrap items-center gap-6">
+        <div>
+          <p className="text-sm text-gray-500">Total you have paid</p>
+          <p className="text-3xl font-bold text-[#075c4d]">{formatCents(myTotalPaid)}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-500">Payments recorded</p>
+          <p className="text-3xl font-bold">{myPayments.length}</p>
         </div>
       </div>
 

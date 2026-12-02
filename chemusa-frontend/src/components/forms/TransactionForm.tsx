@@ -9,7 +9,9 @@ const FALLBACK_INCOME = ['Membership Dues', 'Fundraising', 'Donations', 'Event F
 const FALLBACK_EXPENSE = ['Events', 'Transportation', 'Printing', 'Equipment/Materials', 'Projects', 'Administrative', 'Other'];
 const MEMBER_SPECIFIC_CATEGORIES = ['Membership Dues', 'Event Fees'];
 
-export default function TransactionForm() {
+type DuesPeriodOption = { id: string; name: string; amount: number };
+
+export default function TransactionForm({ duesPeriods: propPeriods }: { duesPeriods?: DuesPeriodOption[] } = {}) {
   const [type, setType] = useState<'income' | 'expenditure'>('income');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
@@ -20,7 +22,7 @@ export default function TransactionForm() {
   const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
   const [payerId, setPayerId] = useState('');
   const [duesPeriodId, setDuesPeriodId] = useState('');
-  const [duesPeriods, setDuesPeriods] = useState<{ id: string; name: string; amount: number }[]>([]);
+  const [duesPeriods, setDuesPeriods] = useState<DuesPeriodOption[]>(propPeriods ?? []);
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
 
   const supabase = createClient();
@@ -34,9 +36,10 @@ export default function TransactionForm() {
     });
     supabase.from('members').select('id, full_name').eq('status', 'active').order('full_name')
       .then(({ data }) => { if (data) setMembers(data); });
+    if (propPeriods) return;
     supabase.from('dues_periods').select('id, name, amount').eq('active', true).order('due_date', { ascending: false })
       .then(({ data }) => { if (data) setDuesPeriods(data); });
-  }, [supabase]);
+  }, [supabase, propPeriods]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

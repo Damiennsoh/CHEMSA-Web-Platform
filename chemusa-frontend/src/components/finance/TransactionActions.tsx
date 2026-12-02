@@ -14,7 +14,9 @@ type Tx = {
   description: string; transaction_date: string; payer_id: string | null; dues_period_id: string | null;
 };
 
-export default function TransactionActions({ tx }: { tx: Tx }) {
+type DuesPeriodOption = { id: string; name: string; amount: number };
+
+export default function TransactionActions({ tx, duesPeriods: propPeriods }: { tx: Tx; duesPeriods?: DuesPeriodOption[] }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [type, setType] = useState(tx.type);
@@ -27,7 +29,7 @@ export default function TransactionActions({ tx }: { tx: Tx }) {
   const [incomeCategories, setIncomeCategories] = useState<string[]>(FALLBACK_INCOME);
   const [expenseCategories, setExpenseCategories] = useState<string[]>(FALLBACK_EXPENSE);
   const [members, setMembers] = useState<{ id: string; full_name: string }[]>([]);
-  const [duesPeriods, setDuesPeriods] = useState<{ id: string; name: string; amount: number }[]>([]);
+  const [duesPeriods, setDuesPeriods] = useState<DuesPeriodOption[]>(propPeriods ?? []);
 
   const supabase = createClient();
   const router = useRouter();
@@ -42,9 +44,11 @@ export default function TransactionActions({ tx }: { tx: Tx }) {
     });
     supabase.from('members').select('id, full_name').eq('status', 'active').order('full_name')
       .then(({ data }) => { if (data) setMembers(data); });
-    supabase.from('dues_periods').select('id, name, amount').eq('active', true)
-      .then(({ data }) => { if (data) setDuesPeriods(data); });
-  }, [open, supabase]);
+    if (!propPeriods) {
+      supabase.from('dues_periods').select('id, name, amount').eq('active', true)
+        .then(({ data }) => { if (data) setDuesPeriods(data); });
+    }
+  }, [open, supabase, propPeriods]);
 
   const save = async () => {
     setSaving(true);

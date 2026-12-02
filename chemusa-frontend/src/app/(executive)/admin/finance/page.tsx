@@ -59,7 +59,7 @@ export default async function AdminFinancePage() {
         </div>
       </div>
 
-      <TransactionForm />
+      <TransactionForm duesPeriods={duesPeriods} />
 
       <h2 className="text-xl font-bold mt-10 mb-4">Monthly Summary</h2>
       <div className="bg-white rounded-lg shadow border overflow-x-auto mb-8 max-w-2xl">
@@ -95,6 +95,7 @@ export default async function AdminFinancePage() {
         transactions={rows}
         memberNames={Object.fromEntries(nameMap)}
         periodNames={Object.fromEntries(periodNames)}
+        duesPeriods={duesPeriods}
       />
 
       {isAdmin && <CategoryManager />}

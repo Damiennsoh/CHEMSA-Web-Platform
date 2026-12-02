@@ -13,14 +13,18 @@ function formatCents(cents: number) {
   return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 }
 
+type DuesPeriodOption = { id: string; name: string; amount: number };
+
 export default function TransactionLedger({
   transactions,
   memberNames,
   periodNames,
+  duesPeriods,
 }: {
   transactions: LedgerTransaction[];
   memberNames: Record<string, string>;
   periodNames: Record<string, string>;
+  duesPeriods?: DuesPeriodOption[];
 }) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -108,7 +112,7 @@ export default function TransactionLedger({
                 <td className={`p-3 text-right font-medium whitespace-nowrap ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                   {t.type === 'income' ? '+' : '-'}{formatCents(Number(t.amount))}
                 </td>
-                <td className="p-3"><TransactionActions tx={t} /></td>
+                <td className="p-3"><TransactionActions tx={t} duesPeriods={duesPeriods} /></td>
               </tr>
             ))}
             {filtered.length === 0 && (
