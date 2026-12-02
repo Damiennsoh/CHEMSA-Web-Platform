@@ -110,7 +110,7 @@ export default function TransactionActions({ tx }: { tx: Tx }) {
                 </select>
               </label>
             )}
-            {category === 'Membership Dues' && duesPeriods.length > 0 && (
+            {category === 'Membership Dues' && (
               <label className="block text-sm font-medium text-gray-700 mb-3">Dues period
                 <select value={duesPeriodId} onChange={(e) => setDuesPeriodId(e.target.value)} className={`${inputCls} mt-1`}>
                   <option value="">No specific period</option>

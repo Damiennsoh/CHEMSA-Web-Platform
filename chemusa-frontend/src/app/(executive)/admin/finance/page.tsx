@@ -1,7 +1,7 @@
 import TransactionForm from '@/components/forms/TransactionForm';
 import CategoryManager from '@/components/finance/CategoryManager';
 import DuesManager from '@/components/finance/DuesManager';
-import TransactionActions from '@/components/finance/TransactionActions';
+import TransactionLedger from '@/components/finance/TransactionLedger';
 import { createClient } from '@/lib/supabase/server';
 import { getMemberNames, getDuesPeriods } from '@/lib/data/finance';
 
@@ -90,44 +90,12 @@ export default async function AdminFinancePage() {
         </table>
       </div>
 
-      <h2 className="text-xl font-bold mb-4">Recent Transactions</h2>
-      <div className="bg-white rounded-lg shadow-md overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b bg-gray-50">
-              <th className="p-3">Date</th>
-              <th className="p-3">Type</th>
-              <th className="p-3">Category</th>
-              <th className="p-3">Description</th>
-              <th className="p-3">Payer</th>
-              <th className="p-3">Period</th>
-              <th className="p-3">Recorded by</th>
-              <th className="p-3 text-right">Amount</th>
-              <th className="p-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 20).map((t) => (
-              <tr key={t.id} className="border-b hover:bg-gray-50">
-                <td className="p-3">{t.transaction_date}</td>
-                <td className="p-3 capitalize">{t.type}</td>
-                <td className="p-3">{t.category}</td>
-                <td className="p-3">{t.description}</td>
-                <td className="p-3">{t.payer_id ? nameMap.get(t.payer_id) ?? '—' : '—'}</td>
-                <td className="p-3">{t.dues_period_id ? periodNames.get(t.dues_period_id) ?? '—' : '—'}</td>
-                <td className="p-3">{t.recorded_by ? nameMap.get(t.recorded_by) ?? '—' : '—'}</td>
-                <td className={`p-3 text-right font-medium ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                  {t.type === 'income' ? '+' : '-'}{formatCents(Number(t.amount))}
-                </td>
-                <td className="p-3"><TransactionActions tx={t} /></td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr><td colSpan={9} className="p-6 text-center text-gray-500">No transactions recorded yet.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <h2 className="text-xl font-bold mb-4">Transactions</h2>
+      <TransactionLedger
+        transactions={rows}
+        memberNames={Object.fromEntries(nameMap)}
+        periodNames={Object.fromEntries(periodNames)}
+      />
 
       {isAdmin && <CategoryManager />}
       {isAdmin && <DuesManager />}

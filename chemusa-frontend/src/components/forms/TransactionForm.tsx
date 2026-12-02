@@ -113,7 +113,7 @@ export default function TransactionForm() {
         </div>
       )}
 
-      {category === 'Membership Dues' && duesPeriods.length > 0 && (
+      {category === 'Membership Dues' && (
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 mb-1">Dues period</label>
           <select value={duesPeriodId} onChange={(e) => setDuesPeriodId(e.target.value)} className="w-full p-2 border rounded">
@@ -122,6 +122,9 @@ export default function TransactionForm() {
               <option key={p.id} value={p.id}>{p.name} (${(p.amount / 100).toFixed(2)})</option>
             ))}
           </select>
+          {duesPeriods.length === 0 && (
+            <p className="text-xs text-amber-600 mt-1">No dues periods yet — an admin can create them in the Dues Periods section below.</p>
+          )}
         </div>
       )}
 
