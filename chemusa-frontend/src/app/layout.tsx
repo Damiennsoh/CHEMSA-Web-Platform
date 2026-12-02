@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   applicationName: "CHEMUSA Student Portal",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "CHEMUSA" },
-  icons: { icon: "/icons/icon.svg", apple: "/icons/icon.svg" },
+  icons: { icon: "/icons/CHEMUSA-LOGO.jpg", apple: "/icons/CHEMUSA-LOGO.jpg" },
 };
 
 export const viewport: Viewport = {

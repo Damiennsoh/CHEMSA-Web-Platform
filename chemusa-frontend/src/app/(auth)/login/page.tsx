@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { toast } from '@/lib/toast';
 export default function LoginPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center">
       <form onSubmit={handleLogin} className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-6 shadow-lg sm:p-8">
+        <div className="mb-4 flex justify-center"><Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={64} height={64} className="size-16 rounded-2xl object-cover" priority /></div>
         <h2 className="mb-2 text-center text-2xl font-bold text-primary">CHEMUSA Login</h2>
         <p className="mb-6 text-center text-sm text-gray-500">Sign in to your student community.</p>
         {!hasSupabaseConfig && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900">Member sign-in is unavailable because authentication has not been configured for this project.</p>}

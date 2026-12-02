@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import LogoutButton from '@/components/auth/LogoutButton';
@@ -31,7 +32,10 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
   return (
     <div className="flex min-h-screen">
       <aside className="w-64 bg-gray-900 text-white p-6">
-        <h2 className="text-xl font-bold mb-8">CHEMUSA Admin</h2>
+        <div className="flex items-center gap-3 mb-8">
+          <Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={40} height={40} className="size-10 rounded-xl object-cover" />
+          <h2 className="text-xl font-bold">CHEMUSA Admin</h2>
+        </div>
         <Link href="/dashboard" className="mb-6 inline-block text-sm text-gray-300 hover:text-white">← Back to Dashboard</Link>
         <nav className="flex flex-col gap-4">
           {navigation.map((item) => (

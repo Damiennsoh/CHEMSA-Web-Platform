@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Bell, BookOpen, CalendarDays, FlaskConical, Users } from "lucide-react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
@@ -14,7 +15,7 @@ export default function Home() {
       <div className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-5 pb-10 sm:px-8 lg:px-12">
         <header className="flex h-[76px] items-center justify-between">
           <Link href="/" className="flex items-center gap-3" aria-label="CHEMUSA home">
-            <span className="grid size-11 place-items-center rounded-2xl bg-[#075c4d] text-white shadow-sm"><FlaskConical aria-hidden="true" size={22} /></span>
+            <Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={44} height={44} className="size-11 rounded-2xl object-cover shadow-sm" priority />
             <span className="leading-tight"><span className="block text-sm font-extrabold tracking-[0.16em] text-[#075c4d]">CHEMUSA</span><span className="text-xs text-[#68736e]">University of Liberia</span></span>
           </Link>
           <div className="flex items-center gap-2"><InstallAppButton /><Link href="/login" className="rounded-full border border-[#d9e1db] bg-white px-3 py-2.5 text-sm font-semibold text-[#075c4d] transition hover:border-[#075c4d] sm:px-4">Sign in</Link></div>

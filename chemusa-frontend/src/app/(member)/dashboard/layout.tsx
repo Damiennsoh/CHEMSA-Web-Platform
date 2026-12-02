@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, BookOpen, CalendarDays, FlaskConical, Home, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import Image from "next/image";
+import { Bell, BookOpen, CalendarDays, Home, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import LogoutButton from "@/components/auth/LogoutButton";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -44,7 +45,7 @@ export default async function MemberDashboardLayout({ children }: { children: Re
     <div className="min-h-dvh bg-[#f5f7f4] md:flex">
       <aside className="hidden w-64 shrink-0 flex-col bg-[#075c4d] px-5 py-7 text-white md:flex">
         <Link href="/dashboard" className="mb-10 flex items-center gap-3 rounded-xl px-2" aria-label="CHEMUSA member home">
-          <span className="grid size-10 place-items-center rounded-xl bg-white/10"><FlaskConical aria-hidden="true" size={21} /></span>
+          <Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={40} height={40} className="size-10 rounded-xl object-cover" />
           <span><span className="block text-sm font-bold tracking-[0.14em]">CHEMUSA</span><span className="text-xs text-white/65">Student portal</span></span>
         </Link>
         <p className="px-3 pb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">Workspace</p>
@@ -58,7 +59,7 @@ export default async function MemberDashboardLayout({ children }: { children: Re
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e6ebe6] bg-white/95 px-4 backdrop-blur sm:px-7 md:px-9">
-          <Link href="/dashboard" className="flex items-center gap-2.5 md:hidden"><span className="grid size-9 place-items-center rounded-xl bg-[#075c4d] text-white"><FlaskConical aria-hidden="true" size={18} /></span><span className="text-sm font-bold tracking-[0.12em] text-[#075c4d]">CHEMUSA</span></Link>
+          <Link href="/dashboard" className="flex items-center gap-2.5 md:hidden"><Image src="/icons/CHEMUSA-LOGO.jpg" alt="CHEMUSA logo" width={36} height={36} className="size-9 rounded-xl object-cover" /><span className="text-sm font-bold tracking-[0.12em] text-[#075c4d]">CHEMUSA</span></Link>
           <p className="hidden text-sm font-semibold text-[#14211d] md:block">Member workspace</p>
           <div className="flex items-center gap-2">
             {memberId && <NotificationBell memberId={memberId} lastReadAt={lastAnnouncementReadAt} />}

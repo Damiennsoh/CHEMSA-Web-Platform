@@ -10,6 +10,6 @@
   "background_color": "#f5f7f4",
   "theme_color": "#075c4d",
   "icons": [
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icons/CHEMUSA-LOGO.jpg", "sizes": "1024x1024", "type": "image/jpeg", "purpose": "any" }
   ]
 }
