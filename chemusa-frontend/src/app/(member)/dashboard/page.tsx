@@ -1,28 +1,34 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CalendarDays, CircleDollarSign, FlaskConical } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getTransactions, formatCents } from "@/lib/data/finance";
+import { getFinancialSummary, getTransactions, formatCents } from "@/lib/data/finance";
 
 export default async function MemberDashboard() {
   const supabase = await createClient();
   const today = new Date().toISOString().split('T')[0];
   const { data: { user } } = await supabase.auth.getUser();
+  const { data: member } = user
+    ? await supabase.from('members').select('role, status').eq('id', user.id).single()
+    : { data: null };
+  const isOfficer = member?.status === 'active' && (member.role === 'officer' || member.role === 'admin');
 
-  const [{ count: upcomingEvents }, { count: announcements }, myTransactions] = await Promise.all([
+  const [{ count: upcomingEvents }, { count: announcements }, myTransactions, summary] = await Promise.all([
     supabase.from('events').select('id', { count: 'exact', head: true }).gte('event_date', today),
     supabase.from('announcements').select('id', { count: 'exact', head: true }),
     user ? getTransactions(user.id) : Promise.resolve([]),
+    isOfficer ? getFinancialSummary() : Promise.resolve(null),
   ]);
 
   const totalContributions = myTransactions
     .filter((transaction) => transaction.type === 'income')
     .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  const associationBalance = summary?.current_balance ?? 0;
 
   const overview = [
     {
-      label: "My contributions",
-      value: formatCents(totalContributions),
-      caption: "Total contributions recorded against your name",
+      label: isOfficer ? "Association balance" : "My contributions",
+      value: formatCents(isOfficer ? associationBalance : totalContributions),
+      caption: isOfficer ? "CHEMUSA-wide balance" : "Total contributions recorded against your name",
       icon: CircleDollarSign,
     },
     { label: "Upcoming events", value: String(upcomingEvents ?? 0), caption: upcomingEvents ? "View what's scheduled" : "Nothing scheduled yet", icon: CalendarDays },

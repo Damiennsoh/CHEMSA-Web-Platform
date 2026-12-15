@@ -4,11 +4,7 @@ import DuesManager from '@/components/finance/DuesManager';
 import TransactionLedger from '@/components/finance/TransactionLedger';
 import DuesReport from '@/components/finance/DuesReport';
 import { createClient } from '@/lib/supabase/server';
-import { getMemberNames, getDuesPeriods } from '@/lib/data/finance';
-
-function formatCents(cents: number) {
-  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-}
+import { formatCents, getAllTransactions, getDuesPeriods, getMemberNames, getTransactions } from '@/lib/data/finance';
 
 export default async function AdminFinancePage() {
   const supabase = await createClient();
@@ -18,15 +14,12 @@ export default async function AdminFinancePage() {
     : { data: null };
   const isAdmin = me?.role === 'admin';
 
-  const { data: transactions } = await supabase
-    .from('transactions')
-    .select('*')
-    .order('transaction_date', { ascending: false })
-    .limit(500);
-
-  const rows = transactions ?? [];
-  const nameMap = await getMemberNames(rows.flatMap((t) => [t.payer_id, t.recorded_by]));
-  const duesPeriods = await getDuesPeriods();
+  const [rows, myTransactions, duesPeriods] = await Promise.all([
+    getAllTransactions(),
+    user ? getTransactions(user.id) : Promise.resolve([]),
+    getDuesPeriods(),
+  ]);
+  const nameMap = await getMemberNames([...rows.flatMap((t) => [t.payer_id, t.recorded_by]), user?.id ?? null]);
   const periodNames = new Map(duesPeriods.map((p) => [p.id, p.name]));
   const { data: memberRows } = isAdmin
     ? await supabase.from('members').select('id, full_name, status')
@@ -64,6 +57,38 @@ export default async function AdminFinancePage() {
       </div>
 
       <TransactionForm duesPeriods={duesPeriods} />
+
+      <h2 className="text-xl font-bold mt-10 mb-4">My Transactions</h2>
+      <p className="text-sm text-gray-500 mb-3">Transactions recorded against your name.</p>
+      <div className="bg-white rounded-lg shadow border overflow-x-auto mb-8 max-w-4xl">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b bg-gray-50">
+              <th className="p-3">Date</th>
+              <th className="p-3">Type</th>
+              <th className="p-3">Category</th>
+              <th className="p-3">Description</th>
+              <th className="p-3 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {myTransactions.map((transaction) => (
+              <tr key={transaction.id} className="border-b">
+                <td className="p-3 whitespace-nowrap">{transaction.transaction_date}</td>
+                <td className="p-3 capitalize">{transaction.type}</td>
+                <td className="p-3">{transaction.category}</td>
+                <td className="p-3">{transaction.description}</td>
+                <td className={`p-3 text-right ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
+                  {transaction.type === 'income' ? '+' : '-'}{formatCents(Number(transaction.amount))}
+                </td>
+              </tr>
+            ))}
+            {myTransactions.length === 0 && (
+              <tr><td colSpan={5} className="p-6 text-center text-gray-500">No transactions recorded against your name yet.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
 
       <h2 className="text-xl font-bold mt-10 mb-4">Monthly Summary</h2>
       <div className="bg-white rounded-lg shadow border overflow-x-auto mb-8 max-w-2xl">

@@ -9,11 +9,32 @@ export interface FinancialSummary {
   current_balance: number;
 }
 
-export async function getFinancialSummary(): Promise<FinancialSummary | null> {
+export async function getFinancialSummary(): Promise<FinancialSummary> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('financial_summary').select('*').single();
-  if (error) return null;
+  if (error) throw error;
+  if (!data) throw new Error('Financial summary returned no data');
   return data as FinancialSummary;
+}
+
+export async function getAllTransactions() {
+  const supabase = await createClient();
+  const pageSize = 1000;
+  const transactions = [];
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .order('transaction_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+
+    transactions.push(...(data ?? []));
+    if (!data || data.length < pageSize) return transactions;
+  }
 }
 
 export async function getTransactions(payerId: string) {
