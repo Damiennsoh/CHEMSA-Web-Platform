@@ -72,17 +72,8 @@ create table public.transactions (
   created_at timestamptz not null default now()
 );
 
--- Members see only totals via this view; individual ledger rows are
--- restricted by RLS to officers and the payer.
-create or replace view public.financial_summary as
-select
-  coalesce(sum(case when type = 'income' then amount else 0 end), 0)::bigint as total_income,
-  coalesce(sum(case when type = 'expenditure' then amount else 0 end), 0)::bigint as total_expenditure,
-  coalesce(sum(case when type = 'income' then amount else -amount end), 0)::bigint as current_balance
-from public.transactions;
-
-grant select on public.financial_summary to authenticated;
-
+-- Association-wide totals are restricted to active officers and admins;
+-- individual ledger rows are restricted by RLS to officers and the payer.
 create table public.announcements (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -244,6 +235,16 @@ as $$
       and m.role in ('officer', 'admin')
   );
 $$;
+
+create or replace view public.financial_summary as
+select
+  coalesce(sum(case when type = 'income' then amount else 0 end), 0)::bigint as total_income,
+  coalesce(sum(case when type = 'expenditure' then amount else 0 end), 0)::bigint as total_expenditure,
+  coalesce(sum(case when type = 'income' then amount else -amount end), 0)::bigint as current_balance
+from public.transactions
+where public.is_officer();
+
+grant select on public.financial_summary to authenticated;
 
 alter table public.finance_categories enable row level security;
 

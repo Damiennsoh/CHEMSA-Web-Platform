@@ -7,18 +7,25 @@ export default async function MemberFinancePage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const { data: member } = await supabase
+    .from('members')
+    .select('role, status')
+    .eq('id', user.id)
+    .single();
+  const isOfficer = member?.status === 'active' && (member.role === 'officer' || member.role === 'admin');
+
   const [summary, myTransactions, periods] = await Promise.all([
-    getFinancialSummary(),
+    isOfficer ? getFinancialSummary() : Promise.resolve(null),
     getTransactions(user.id),
     getDuesPeriods(),
   ]);
 
-  const myPayments = (myTransactions as any[]).filter((t) => t.type === 'income');
+  const myPayments = myTransactions.filter((t) => t.type === 'income');
   const myTotalPaid = myPayments.reduce((s, t) => s + Number(t.amount), 0);
 
   const today = new Date().toISOString().split('T')[0];
   const duesPaidByPeriod = new Map<string, { amount: number; date: string }>();
-  for (const t of myTransactions as any[]) {
+  for (const t of myPayments) {
     if (t.dues_period_id && t.type === 'income') {
       const existing = duesPaidByPeriod.get(t.dues_period_id);
       const amt = Number(t.amount);
@@ -35,24 +42,32 @@ export default async function MemberFinancePage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-2">Finance</h1>
-      <p className="text-sm text-gray-500 mb-6">Your membership dues status and a read-only view of CHEMUSA finances.</p>
+      <p className="text-sm text-gray-500 mb-6">
+        {isOfficer
+          ? 'Your membership dues status and a read-only view of CHEMUSA finances.'
+          : 'Your membership dues status and contributions recorded against your name.'}
+      </p>
 
-      <h2 className="text-lg font-semibold mb-1 mt-8">Association Overview</h2>
-      <p className="text-sm text-gray-500 mb-3">Overall CHEMUSA finances — totals only, individual transactions are private to officers.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 max-w-2xl">
-        <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Association Income</p>
-          <p className="text-2xl font-bold text-green-600">{formatCents(Number(summary?.total_income ?? 0))}</p>
-        </div>
-        <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Association Expenditure</p>
-          <p className="text-2xl font-bold text-red-600">{formatCents(Number(summary?.total_expenditure ?? 0))}</p>
-        </div>
-        <div className="bg-white p-5 rounded-lg shadow border">
-          <p className="text-sm text-gray-500">Association Balance</p>
-          <p className="text-2xl font-bold">{formatCents(Number(summary?.current_balance ?? 0))}</p>
-        </div>
-      </div>
+      {isOfficer && (
+        <>
+          <h2 className="text-lg font-semibold mb-1 mt-8">Association Overview</h2>
+          <p className="text-sm text-gray-500 mb-3">Overall CHEMUSA finances — totals only, individual transactions are private to officers.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 max-w-2xl">
+            <div className="bg-white p-5 rounded-lg shadow border">
+              <p className="text-sm text-gray-500">Association Income</p>
+              <p className="text-2xl font-bold text-green-600">{formatCents(Number(summary?.total_income ?? 0))}</p>
+            </div>
+            <div className="bg-white p-5 rounded-lg shadow border">
+              <p className="text-sm text-gray-500">Association Expenditure</p>
+              <p className="text-2xl font-bold text-red-600">{formatCents(Number(summary?.total_expenditure ?? 0))}</p>
+            </div>
+            <div className="bg-white p-5 rounded-lg shadow border">
+              <p className="text-sm text-gray-500">Association Balance</p>
+              <p className="text-2xl font-bold">{formatCents(Number(summary?.current_balance ?? 0))}</p>
+            </div>
+          </div>
+        </>
+      )}
 
       <h2 className="text-lg font-semibold mb-1">My Contributions</h2>
       <p className="text-sm text-gray-500 mb-3">What you have personally paid toward CHEMUSA.</p>
@@ -139,7 +154,7 @@ export default async function MemberFinancePage() {
             </tr>
           </thead>
           <tbody>
-            {(myTransactions as any[]).map((t) => (
+            {myPayments.map((t) => (
               <tr key={t.id} className="border-b">
                 <td className="p-3">{t.transaction_date}</td>
                 <td className="p-3">{t.category}</td>
@@ -149,7 +164,7 @@ export default async function MemberFinancePage() {
                 </td>
               </tr>
             ))}
-            {(myTransactions as any[]).length === 0 && (
+            {myPayments.length === 0 && (
               <tr><td colSpan={4} className="p-6 text-center text-gray-500">No transactions recorded for you yet.</td></tr>
             )}
           </tbody>

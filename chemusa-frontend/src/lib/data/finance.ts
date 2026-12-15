@@ -16,14 +16,13 @@ export async function getFinancialSummary(): Promise<FinancialSummary | null> {
   return data as FinancialSummary;
 }
 
-export async function getTransactions(payerId?: string) {
+export async function getTransactions(payerId: string) {
   const supabase = await createClient();
-  let query = supabase
+  const { data, error } = await supabase
     .from('transactions')
     .select('id, type, category, amount, description, transaction_date, payer_id, dues_period_id, recorded_by, created_at')
+    .eq('payer_id', payerId)
     .order('transaction_date', { ascending: false });
-  if (payerId) query = query.eq('payer_id', payerId);
-  const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
 }

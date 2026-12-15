@@ -1,24 +1,30 @@
 import Link from "next/link";
 import { ArrowRight, Bell, CalendarDays, CircleDollarSign, FlaskConical } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getFinancialSummary, formatCents } from "@/lib/data/finance";
+import { getTransactions, formatCents } from "@/lib/data/finance";
 
 export default async function MemberDashboard() {
   const supabase = await createClient();
   const today = new Date().toISOString().split('T')[0];
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const [{ count: upcomingEvents }, { count: announcements }, summary] = await Promise.all([
+  const [{ count: upcomingEvents }, { count: announcements }, myTransactions] = await Promise.all([
     supabase.from('events').select('id', { count: 'exact', head: true }).gte('event_date', today),
     supabase.from('announcements').select('id', { count: 'exact', head: true }),
-    getFinancialSummary(),
+    user ? getTransactions(user.id) : Promise.resolve([]),
   ]);
 
-  const income = Number(summary?.total_income ?? 0);
-  const expenditure = Number(summary?.total_expenditure ?? 0);
-  const balance = Number(summary?.current_balance ?? income - expenditure);
+  const totalContributions = myTransactions
+    .filter((transaction) => transaction.type === 'income')
+    .reduce((total, transaction) => total + Number(transaction.amount), 0);
 
   const overview = [
-    { label: "Current balance", value: formatCents(balance), caption: "Association balance (read-only)", icon: CircleDollarSign },
+    {
+      label: "My contributions",
+      value: formatCents(totalContributions),
+      caption: "Total contributions recorded against your name",
+      icon: CircleDollarSign,
+    },
     { label: "Upcoming events", value: String(upcomingEvents ?? 0), caption: upcomingEvents ? "View what's scheduled" : "Nothing scheduled yet", icon: CalendarDays },
     { label: "Announcements", value: String(announcements ?? 0), caption: "Latest association updates", icon: Bell },
   ];

@@ -86,6 +86,7 @@ Key database objects:
    ```
 
 3. Provision the database: run `supabase/schema.sql` in the Supabase SQL Editor (Dashboard → SQL Editor). It creates all tables, enums, functions, triggers, RLS policies, and storage buckets (`chemusa-documents` private, `avatars` public).
+   For an existing deployment, run `supabase/finance-summary-officers-only.sql` in the SQL Editor to restrict association-wide finance totals to active officers and admins.
 
 4. Start the dev server:
 
